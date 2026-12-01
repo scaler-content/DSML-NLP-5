@@ -1,0 +1,1800 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Natural Language Processing 5 post read</title>
+<meta name="description" content="Meaning in numbers: word embeddings, Word2Vec and semantic search">
+<style>
+:root{
+  --paper:#EDEFF2; --paper-2:#F8F9FA; --sand:#DDE0E4; --sand-2:#B8BDC4;
+  --ink:#1B1E23; --ink-2:#484E57; --forest:#A3161F; --deep:#5C0E15; --moss:#B3202A; --sage:#C4C9CF; --mint:#F2DADB; --amber:#2F343B;
+  --serif:"Iowan Old Style","Palatino Linotype",Palatino,"URW Palladio L","Book Antiqua",Georgia,serif;
+  --sans:"Avenir Next","Segoe UI",Roboto,"Helvetica Neue",Arial,sans-serif;
+  --mono:ui-monospace,"SF Mono",Menlo,Consolas,"Liberation Mono",monospace;
+  --rail:230px; --wide:1000px; --prose:700px;
+}
+*{box-sizing:border-box}
+html{scroll-behavior:smooth;scroll-padding-top:24px}
+@media (prefers-reduced-motion:reduce){html{scroll-behavior:auto}*{animation:none!important;transition:none!important}}
+body{margin:0;background:var(--paper);color:var(--ink);font-family:var(--serif);font-size:18px;line-height:1.68;-webkit-font-smoothing:antialiased}
+a{color:var(--forest)}
+:focus-visible{outline:3px solid var(--moss);outline-offset:2px;border-radius:3px}
+h1,h2,h3,h4{font-family:var(--serif);line-height:1.12;margin:0;color:var(--deep);letter-spacing:-.01em}
+p{margin:0 0 1em}
+code,kbd,pre{font-family:var(--mono)}
+code{font-size:.86em;background:var(--sand);padding:.08em .38em;border-radius:3px}
+.sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
+.skip{position:absolute;left:-999px;top:8px;background:var(--forest);color:var(--paper);padding:8px 14px;z-index:99;border-radius:4px}
+.skip:focus{left:8px}
+
+/* ---------- hero ---------- */
+.hero{background:var(--deep);color:var(--paper);padding:clamp(40px,7vw,88px) 24px clamp(40px,6vw,72px)}
+.hero-in{max-width:1180px;margin:0 auto}
+.hero h1{color:var(--paper);font-size:clamp(2.4rem,6vw,4.7rem);font-weight:700;line-height:1;max-width:17ch;letter-spacing:-.025em}
+.hero .sub{font-size:clamp(1.15rem,2.2vw,1.55rem);color:var(--sage);margin:22px 0 0;max-width:34ch;line-height:1.3}
+.hero .lead{max-width:60ch;margin:26px 0 0;color:#E6E8EB;font-size:1.05rem}
+.strip-wrap{margin-top:44px;border-top:1px solid #B3202A;padding-top:22px}
+.strip-ctl{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-bottom:18px;font-family:var(--sans);font-size:.9rem;color:var(--sage)}
+.seg{display:inline-flex;border:1.5px solid var(--sage);border-radius:6px;overflow:hidden}
+.seg button{font:600 .9rem var(--sans);background:transparent;color:var(--paper);border:0;padding:8px 14px;cursor:pointer}
+.seg button[aria-pressed="true"]{background:var(--paper);color:var(--deep)}
+.seg button+button{border-left:1.5px solid var(--sage)}
+.strip{display:flex;flex-wrap:wrap;gap:8px;min-height:110px;align-content:flex-start}
+.strip .tile{font-size:clamp(1rem,2.1vw,1.45rem);padding:7px 13px}
+.strip-note{font-family:var(--sans);font-size:.92rem;color:#D5D9DE;margin:14px 0 0;max-width:62ch;min-height:3em}
+
+/* tiles = typeset slugs */
+.tile{display:inline-block;font-family:var(--mono);font-size:.92rem;line-height:1.25;padding:3px 9px;background:var(--paper-2);color:var(--ink);border:1px solid var(--forest);border-radius:3px;box-shadow:0 2px 0 var(--sand-2);white-space:pre-wrap;word-break:break-word}
+.tile.changed{background:var(--forest);color:var(--paper);border-color:var(--forest);box-shadow:0 2px 0 var(--deep)}
+.tile.gone{background:var(--sand);color:#4A5058;border-style:dashed;border-color:var(--ink-2);text-decoration:line-through;box-shadow:none}
+.tile.punct{background:transparent;box-shadow:none}
+.tile.keep{background:var(--mint)}
+.tile.warn{border-color:var(--amber);color:var(--amber);background:#D2D6DB}
+.hero .tile{border-color:var(--sage);box-shadow:0 2px 0 #3A0709}
+.hero .tile.punct{color:var(--sage);border-color:var(--moss)}
+.hero .tile.gone{background:#7A1A22;color:#D5D9DE;border-color:var(--sage)}
+.hero .tile.changed{background:var(--sage);color:var(--deep);border-color:var(--sage)}
+.enter{animation:drop .42s cubic-bezier(.2,.8,.3,1) both}
+@keyframes drop{from{opacity:0;transform:translateY(-10px) rotate(-1.2deg)}to{opacity:1;transform:none}}
+
+/* ---------- layout ---------- */
+.shell{display:grid;grid-template-columns:var(--rail) minmax(0,1fr);max-width:1320px;margin:0 auto;gap:0 40px;padding:0 24px}
+.rail{position:sticky;top:0;align-self:start;height:100vh;padding:34px 0;overflow:auto;font-family:var(--sans)}
+.rail h2{font:700 .95rem var(--sans);color:var(--deep);margin-bottom:12px;letter-spacing:0}
+.rail ol{list-style:none;margin:0;padding:0;counter-reset:s}
+.rail li{counter-increment:s}
+.rail a{display:flex;gap:10px;padding:7px 10px;margin-left:-10px;border-radius:5px;font-size:.88rem;line-height:1.3;text-decoration:none;color:var(--ink-2)}
+.rail a::before{content:counter(s);font-weight:700;min-width:1.2em;color:var(--moss)}
+.rail a:hover{background:var(--sand)}
+.rail a[aria-current="true"]{background:var(--forest);color:var(--paper)}
+.rail a[aria-current="true"]::before{color:var(--sage)}
+.prog{height:4px;background:var(--sand);border-radius:2px;margin:18px 0 0;overflow:hidden}
+.prog i{display:block;height:100%;width:0;background:var(--moss)}
+.mtoc{display:none;font-family:var(--sans);background:var(--sand);padding:10px 24px;position:sticky;top:0;z-index:20;border-bottom:1px solid var(--sand-2)}
+.mtoc summary{font-weight:700;cursor:pointer;color:var(--deep)}
+.mtoc ol{margin:10px 0 4px;padding-left:1.3em;font-size:.95rem}
+main{min-width:0;padding-bottom:60px}
+section.s{padding:64px 0 8px}
+section.s+section.s{border-top:1px solid var(--sand-2)}
+.s-head{display:grid;grid-template-columns:auto 1fr;gap:6px 22px;align-items:baseline;max-width:var(--prose);margin-bottom:26px}
+.s-head .n{font:700 clamp(2.6rem,6vw,4.4rem)/1 var(--serif);color:#9DA3AB}
+.s-head h2{font-size:clamp(1.8rem,3.6vw,2.7rem)}
+.s-head p{grid-column:2;margin:6px 0 0;color:var(--ink-2);font-size:1.05rem}
+.prose{max-width:var(--prose)}
+.prose h3{font-size:1.4rem;margin:2em 0 .5em}
+.prose ul,.prose ol{padding-left:1.2em}
+.prose li{margin:.35em 0}
+.wide{max-width:var(--wide)}
+.ui{font-family:var(--sans)}
+
+/* outcomes */
+.outcomes{max-width:var(--prose);margin:0 0 6px;padding:0;list-style:none;counter-reset:o}
+.outcomes li{counter-increment:o;display:grid;grid-template-columns:2.2rem 1fr;gap:4px 8px;padding:12px 0;border-top:1px solid var(--sand-2)}
+.outcomes li::before{content:counter(o);font:700 1.2rem var(--serif);color:var(--moss)}
+.pre-s{padding-top:44px}
+
+/* callouts */
+.call{max-width:var(--prose);border-left:5px solid var(--forest);background:var(--mint);padding:16px 20px;margin:26px 0;border-radius:0 8px 8px 0}
+.call p:last-child{margin-bottom:0}
+.call strong.t{display:block;font-family:var(--sans);font-size:.95rem;margin-bottom:4px;color:var(--deep)}
+.call.warn{border-color:var(--amber);background:#D2D6DB}
+.call.warn strong.t{color:var(--amber)}
+.call.big{background:var(--forest);color:var(--paper);border-color:var(--sage);font-size:1.3rem;line-height:1.4}
+.call.big strong.t{color:var(--sage)}
+.fig{max-width:520px;margin:22px 0}
+.fig img{width:100%;height:auto;display:block;border-radius:10px;border:1px solid var(--sand-2)}
+
+/* labs */
+.lab{background:var(--sand);border:1px solid var(--sand-2);border-radius:12px;margin:30px 0;max-width:var(--wide);overflow:hidden}
+.lab>header{background:var(--forest);color:var(--paper);padding:12px 20px;font-family:var(--sans);display:flex;flex-wrap:wrap;gap:4px 14px;align-items:baseline}
+.lab>header b{font-size:1rem}
+.lab>header span{font-size:.88rem;color:#F2D6D8}
+.lab .body{padding:20px}
+.lab label.f{display:block;font:600 .88rem var(--sans);margin-bottom:6px;color:var(--deep)}
+.lab textarea,.lab input[type=text]{width:100%;font:1rem/1.45 var(--mono);padding:10px 12px;border:1.5px solid var(--forest);border-radius:6px;background:var(--paper-2);color:var(--ink);resize:vertical}
+.chips{display:flex;flex-wrap:wrap;gap:8px;margin:10px 0 0}
+.chip{font:600 .84rem var(--sans);padding:6px 12px;border-radius:999px;border:1.5px solid var(--forest);background:var(--paper-2);color:var(--forest);cursor:pointer}
+.chip:hover{background:var(--mint)}
+.chip[aria-pressed="true"]{background:var(--forest);color:var(--paper)}
+.opts{display:flex;flex-wrap:wrap;gap:8px 20px;margin:16px 0 4px;font-family:var(--sans);font-size:.92rem}
+.opts label{display:inline-flex;gap:8px;align-items:center;cursor:pointer}
+.opts input{width:18px;height:18px;accent-color:var(--forest)}
+.opts fieldset{border:0;padding:0;margin:0;display:flex;gap:6px 16px;flex-wrap:wrap;align-items:center}
+.opts legend{font-weight:700;color:var(--deep);padding:0;margin-right:6px;float:left}
+.steps{margin:18px 0 0;display:grid;gap:0;border:1px solid var(--sand-2);border-radius:8px;overflow:hidden;background:var(--paper-2)}
+.step{display:grid;grid-template-columns:210px 1fr;gap:4px 16px;padding:10px 14px;border-top:1px solid var(--sand)}
+.step:first-child{border-top:0}
+.step .k{font:600 .86rem var(--sans);color:var(--ink-2)}
+.step .k small{display:block;font-weight:400;color:var(--moss)}
+.step .v{font-family:var(--mono);font-size:.92rem;word-break:break-word;white-space:pre-wrap}
+.step.off .v{color:#5A6068;font-style:italic;font-family:var(--sans)}
+.step.chg .k::after{content:" changed";font-weight:700;color:var(--forest)}
+.out{margin-top:16px;padding:14px 16px;background:var(--paper-2);border-radius:8px;border:1.5px solid var(--forest)}
+.out h4{font:700 .95rem var(--sans);margin-bottom:8px}
+.out .tiles{display:flex;flex-wrap:wrap;gap:7px}
+.empty{font:italic .95rem var(--sans);color:var(--ink-2)}
+.sig{margin:16px 0 0;display:grid;gap:8px}
+.sig div{display:flex;gap:10px;align-items:flex-start;font:.92rem/1.4 var(--sans);padding:9px 12px;border-radius:7px;background:var(--paper-2);border:1px solid var(--sand-2)}
+.sig .ic{font-weight:800;min-width:1.4em;text-align:center}
+.sig .ok .ic{color:var(--moss)}
+.sig .bad{background:#D2D6DB;border-color:var(--amber)}
+.sig .bad .ic{color:var(--amber)}
+.tbl{width:100%;border-collapse:collapse;font-family:var(--sans);font-size:.92rem;background:var(--paper-2)}
+.tbl th,.tbl td{border:1px solid var(--sand-2);padding:8px 12px;text-align:left;vertical-align:top}
+.tbl th{background:var(--forest);color:var(--paper);font-weight:600}
+.tbl tbody th{background:var(--mint);color:var(--deep)}
+.tbl td.m,.tbl code{font-family:var(--mono)}
+.tw{overflow-x:auto;max-width:var(--wide);margin:22px 0;border-radius:8px}
+.tw .tbl{min-width:560px}
+.mini{font:.88rem/1.45 var(--sans);color:var(--ink-2);margin-top:12px}
+
+/* stepper */
+.stepper{max-width:var(--wide);margin:30px 0;border:1px solid var(--sand-2);border-radius:12px;overflow:hidden;background:var(--paper-2)}
+.stepper .rail6{display:grid;grid-template-columns:repeat(6,1fr);background:var(--sand);border-bottom:1px solid var(--sand-2)}
+.stepper .rail6 button{font:600 .88rem var(--sans);padding:14px 6px;border:0;border-right:1px solid var(--sand-2);background:transparent;color:var(--ink-2);cursor:pointer;display:flex;flex-direction:column;align-items:center;gap:4px}
+.stepper .rail6 button:last-child{border-right:0}
+.stepper .rail6 button b{font:700 1.2rem var(--serif);color:var(--moss)}
+.stepper .rail6 button[aria-selected="true"]{background:var(--forest);color:var(--paper)}
+.stepper .rail6 button[aria-selected="true"] b{color:var(--sage)}
+.stepper .pane{padding:22px 24px}
+.stepper .pane h3{font-size:1.5rem;margin-bottom:6px}
+.stepper .ba{display:grid;gap:12px;margin-top:16px}
+.stepper .ba .row{display:grid;grid-template-columns:70px 1fr;gap:12px;align-items:start}
+.stepper .ba .lbl{font:700 .85rem var(--sans);color:var(--moss);padding-top:4px}
+.stepper .tiles{display:flex;flex-wrap:wrap;gap:6px}
+.stepper .note{font:.92rem/1.45 var(--sans);color:var(--ink-2);margin-top:16px;padding-top:12px;border-top:1px dashed var(--sand-2)}
+.stepper .nav{display:flex;justify-content:space-between;padding:0 24px 20px}
+.btn{font:700 .9rem var(--sans);background:var(--forest);color:var(--paper);border:0;border-radius:6px;padding:9px 16px;cursor:pointer}
+.btn:hover{background:var(--moss)}
+.btn.ghost{background:transparent;color:var(--forest);border:1.5px solid var(--forest)}
+.btn.ghost:hover{background:var(--mint)}
+.btn[disabled]{opacity:.4;cursor:not-allowed}
+
+/* inbox annotate */
+.inbox{display:grid;gap:14px;max-width:var(--wide);margin:26px 0}
+.msg{background:var(--paper-2);border:1px solid var(--sand-2);border-radius:10px;padding:14px 18px;font-size:1.12rem;line-height:1.9}
+.msg .who{display:block;font:600 .8rem var(--sans);color:var(--moss);line-height:1.2;margin-bottom:2px}
+.hl{font:inherit;color:inherit;background:var(--mint);border:0;border-bottom:3px solid var(--forest);padding:0 2px;cursor:pointer;border-radius:2px}
+.hl.noise{background:var(--sand);border-bottom:3px dotted var(--ink-2)}
+.hl[aria-expanded="true"]{background:var(--forest);color:var(--paper);border-bottom-color:var(--forest)}
+.hl:hover{filter:brightness(.96)}
+.hl.dim{opacity:.28}
+.detail{max-width:var(--wide);min-height:92px;border:1.5px solid var(--forest);border-radius:10px;padding:14px 18px;background:var(--paper-2);font-family:var(--sans);font-size:.95rem}
+.detail b{font-family:var(--serif);font-size:1.1rem;display:block;margin-bottom:2px}
+.legend{display:flex;flex-wrap:wrap;gap:8px 20px;font:.88rem var(--sans);margin:6px 0 0;align-items:center}
+.legend .hl{cursor:default;padding:1px 8px}
+
+/* nltk vs spacy */
+.vs{display:grid;grid-template-columns:1fr 1fr;gap:18px;max-width:var(--wide);margin:26px 0}
+.vs .col{border:1.5px solid var(--forest);border-radius:12px;padding:18px;background:var(--paper-2)}
+.vs h3{font-size:1.25rem}
+.vs .sub{font:.88rem var(--sans);color:var(--ink-2);margin:2px 0 14px}
+.toolrow{display:flex;flex-wrap:wrap;gap:8px}
+.flow{display:flex;flex-wrap:wrap;align-items:center;gap:6px}
+.flow .arr{font-weight:800;color:var(--moss)}
+.flow .box{font:600 .85rem var(--mono);padding:6px 10px;border-radius:5px;background:var(--forest);color:var(--paper)}
+.attrs{display:flex;flex-wrap:wrap;gap:6px;margin-top:10px}
+
+/* code */
+details.code{max-width:var(--wide);margin:18px 0;border:1px solid var(--sand-2);border-radius:10px;background:var(--paper-2);overflow:hidden}
+details.code>summary{font:700 .92rem var(--sans);padding:11px 16px;cursor:pointer;background:var(--sand);color:var(--deep)}
+details.code pre{margin:0;padding:16px;overflow:auto;font-size:.84rem;line-height:1.55;background:var(--deep);color:#ECEEF0}
+details.code .res{padding:12px 16px;border-top:1px solid var(--sand-2);font:.84rem/1.5 var(--mono);background:var(--mint);white-space:pre-wrap;overflow:auto}
+details.code .res b{font:700 .85rem var(--sans);display:block;margin-bottom:4px}
+.tabs{max-width:var(--wide);margin:26px 0;border:1px solid var(--sand-2);border-radius:12px;overflow:hidden;background:var(--paper-2)}
+.tabs [role=tablist]{display:flex;flex-wrap:wrap;background:var(--sand);border-bottom:1px solid var(--sand-2)}
+.tabs [role=tab]{font:700 .92rem var(--sans);padding:12px 20px;border:0;background:transparent;color:var(--ink-2);cursor:pointer;border-right:1px solid var(--sand-2)}
+.tabs [role=tab][aria-selected="true"]{background:var(--forest);color:var(--paper)}
+.tabs [role=tabpanel]{padding:20px 22px}
+.tabs [role=tabpanel] pre{margin:12px 0 0;padding:14px;border-radius:8px;overflow:auto;font-size:.84rem;line-height:1.55;background:var(--deep);color:#ECEEF0}
+.tabs [role=tabpanel] .res{margin-top:10px;padding:10px 14px;background:var(--mint);border-radius:8px;font:.84rem/1.5 var(--mono);white-space:pre-wrap}
+
+/* quiz */
+.quiz{max-width:var(--prose);margin:34px 0;border:2px solid var(--forest);border-radius:12px;background:var(--paper-2);overflow:hidden}
+.quiz .qh{background:var(--forest);color:var(--paper);font:700 .92rem var(--sans);padding:9px 18px}
+.quiz .qb{padding:18px 20px}
+.quiz .q{font-size:1.1rem;margin:0 0 14px}
+.quiz .opt{display:flex;gap:12px;width:100%;text-align:left;font:1rem/1.4 var(--serif);padding:11px 14px;margin:0 0 8px;border:1.5px solid var(--sage);background:var(--paper);border-radius:8px;cursor:pointer;color:var(--ink)}
+.quiz .opt:hover:not([disabled]){background:var(--mint);border-color:var(--forest)}
+.quiz .opt .mk{font:700 .95rem var(--sans);min-width:1.5em;color:var(--moss)}
+.quiz .opt.right{background:var(--mint);border:2px solid var(--forest)}
+.quiz .opt.wrong{background:#D2D6DB;border:2px solid var(--amber)}
+.quiz .opt[disabled]{cursor:default}
+.quiz .fb{margin-top:12px;font-size:1rem;display:none}
+.quiz .fb.show{display:block}
+.quiz .fb b{font-family:var(--sans)}
+
+/* accordion */
+.acc{max-width:var(--prose);margin:20px 0}
+.acc details{border:1px solid var(--sand-2);border-radius:10px;background:var(--paper-2);margin-bottom:10px;overflow:hidden}
+.acc summary{font:700 1.05rem var(--serif);padding:14px 18px;cursor:pointer;color:var(--deep)}
+.acc details[open] summary{background:var(--mint);border-bottom:1px solid var(--sand-2)}
+.acc .ans{padding:14px 18px}
+.acc .ans p:last-child{margin-bottom:0}
+.acc .why{font:.92rem var(--sans);color:var(--ink-2);border-top:1px dashed var(--sand-2);padding-top:10px;margin-top:10px}
+
+/* task lens */
+.lens{max-width:var(--wide);margin:26px 0;border:1px solid var(--sand-2);border-radius:12px;overflow:hidden;background:var(--paper-2)}
+.lens .pane{padding:20px 24px}
+.lens h3{font-size:1.3rem;margin-bottom:6px}
+.keepdrop{display:grid;grid-template-columns:1fr 1fr;gap:14px;margin-top:14px}
+.keepdrop>div{border-radius:8px;padding:12px 14px;font:.92rem/1.45 var(--sans)}
+.keepdrop .k{background:var(--mint);border:1px solid var(--forest)}
+.keepdrop .d{background:var(--sand);border:1px dashed var(--ink-2)}
+.keepdrop b{display:block;margin-bottom:4px}
+.keepdrop ul{margin:0;padding-left:1.1em}
+.copy{margin-top:8px}
+pre.prompt{white-space:pre-wrap;font:.9rem/1.55 var(--mono);background:var(--paper-2);border:1px solid var(--sand-2);border-left:5px solid var(--forest);border-radius:0 8px 8px 0;padding:14px 16px;max-width:var(--prose);margin:14px 0 8px}
+.check{list-style:none;padding:0;margin:12px 0;max-width:var(--prose);font-family:var(--sans)}
+.check li{margin:8px 0}
+.check label{display:flex;gap:10px;align-items:flex-start;cursor:pointer}
+.check input{width:19px;height:19px;margin-top:2px;accent-color:var(--forest)}
+.check input:checked+span{text-decoration:line-through;color:var(--ink-2)}
+
+/* wrap */
+.can{max-width:var(--prose);list-style:none;padding:0;font-family:var(--sans)}
+.can li{padding:11px 0 11px 34px;border-top:1px solid var(--sand-2);position:relative}
+.can li::before{content:"✓";position:absolute;left:4px;top:10px;font-weight:800;color:var(--moss)}
+.next{max-width:var(--wide);background:var(--deep);color:var(--paper);border-radius:14px;padding:28px 30px;margin:34px 0}
+.next h3{color:var(--paper);font-size:1.6rem}
+.next p{color:#E6E8EB}
+.next .q{font-style:italic;font-size:1.15rem;color:var(--paper);border-left:4px solid var(--sage);padding-left:16px;margin:16px 0}
+.next .tiles{display:flex;flex-wrap:wrap;gap:8px;margin-top:14px}
+.next .tile{border-color:var(--sage)}
+
+footer.site{background:var(--deep);color:var(--paper);padding:34px 24px;margin-top:40px}
+footer.site .in{max-width:1180px;margin:0 auto;display:flex;flex-wrap:wrap;gap:8px 24px;justify-content:space-between;font-family:var(--sans)}
+footer.site b{font:700 1.2rem var(--serif)}
+footer.site span{color:var(--sage);font-size:.9rem}
+
+@media (max-width:1100px){
+  .shell{display:block;padding:0 20px}
+  .rail{display:none}
+  .mtoc{display:block}
+}
+@media (max-width:760px){
+  body{font-size:17px}
+  .vs,.keepdrop{grid-template-columns:1fr}
+  .step{grid-template-columns:1fr}
+  .stepper .rail6{grid-template-columns:repeat(6,minmax(84px,1fr));overflow-x:auto}
+  .stepper .rail6 button{font-size:.78rem;padding:10px 4px}
+  .stepper .ba .row{grid-template-columns:1fr;gap:2px}
+  .s-head{grid-template-columns:1fr}
+  .s-head p{grid-column:1}
+  .s-head .n{font-size:2.4rem}
+  .lab .body,.stepper .pane{padding:16px}
+}
+
+.lens [role=tabpanel].pane{padding:20px 24px}
+
+/* ---------- session 2 additions ---------- */
+.ann{display:flex;flex-wrap:wrap;gap:18px 6px;align-items:flex-end;padding:4px 0}
+.acol{display:flex;flex-direction:column;align-items:center;gap:6px}
+.acol .lbl{font:700 .72rem var(--sans);min-height:1.2em;color:var(--moss);white-space:nowrap}
+.hero .acol .lbl{color:var(--sage)}
+.grp{display:inline-flex;flex-direction:column;border-bottom:4px solid var(--forest);padding-bottom:5px;margin:0 3px}
+.hero .grp{border-color:var(--sage)}
+.grp .in{display:flex;gap:6px;align-items:flex-end}
+.grp .cap{font:700 .74rem var(--sans);text-align:center;color:var(--forest);margin-top:6px}
+.hero .grp .cap{color:var(--sage)}
+.grp.ent{border-bottom-style:double;border-bottom-width:6px}
+.tile.head{background:var(--forest);color:var(--paper);border-color:var(--forest)}
+.tile.sel{outline:3px solid var(--deep);outline-offset:2px}
+button.tile{cursor:pointer;font-family:var(--mono)}
+button.tile.dim,.dim{opacity:.3}
+.pos-btn{border:0;background:none;padding:0;cursor:pointer;display:flex;flex-direction:column;align-items:center;gap:6px}
+.dattr{display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:8px;margin-top:10px}
+.dattr div{background:var(--paper);border:1px solid var(--sand-2);border-radius:6px;padding:8px 10px;font:.86rem/1.3 var(--sans)}
+.dattr b{display:block;font:700 .76rem var(--sans);color:var(--moss);margin-bottom:2px}
+.dattr span{font-family:var(--mono);word-break:break-word}
+.dattr small{display:block;color:var(--ink-2);font-size:.76rem;margin-top:2px}
+.depwrap{overflow-x:auto;background:var(--paper-2);border:1px solid var(--sand-2);border-radius:8px;padding:6px}
+.depwrap svg{display:block;margin:0 auto}
+.depwrap text{font-family:var(--mono)}
+.dg{cursor:pointer}
+.dg:focus-visible{outline:none}
+.dg:focus-visible .tw{stroke:var(--deep);stroke-width:3}
+.tw{fill:var(--paper);stroke:var(--forest);stroke-width:1.3}
+.dg.sel .tw{fill:var(--forest)}
+.dg.sel .tt{fill:var(--paper)}
+.tt{fill:var(--ink);font-size:15px}
+.pl{fill:var(--moss);font:700 11px var(--sans)}
+.arc{fill:none;stroke:var(--ink-2);stroke-width:1.6}
+.arc.hi{stroke:var(--forest);stroke-width:3}
+.arc.lo{opacity:.25}
+.al{fill:var(--ink);font:700 11px var(--sans);paint-order:stroke;stroke:var(--paper-2);stroke-width:4px}
+.al.hi{fill:var(--forest)}
+.ah{fill:var(--ink-2)}
+.ah.hi{fill:var(--forest)}
+.cmp{display:grid;grid-template-columns:1fr 1fr;gap:18px;max-width:var(--wide);margin:24px 0}
+.cmp>div{border:1.5px solid var(--forest);border-radius:12px;padding:16px;background:var(--paper-2)}
+.cmp h4{font:700 1rem var(--sans);margin-bottom:8px;color:var(--deep)}
+.nest{display:inline-flex;flex-wrap:wrap;gap:6px;align-items:flex-start;border:2px solid var(--forest);border-radius:8px;padding:18px 8px 8px;position:relative;font-family:var(--mono);font-size:.9rem}
+.nest>b,.nest .nest>b{position:absolute;top:2px;left:8px;font:700 .68rem var(--sans);color:var(--forest)}
+.nest .nest{border-color:var(--moss);background:var(--mint)}
+.nest .nest .nest{background:var(--paper)}
+.mat{overflow:auto;max-height:480px;border:1px solid var(--sand-2);border-radius:8px;background:var(--paper-2)}
+.mat table{border-collapse:separate;border-spacing:0;font:.82rem var(--sans);width:max-content;min-width:100%}
+.mat th,.mat td{padding:0;border-bottom:1px solid var(--sand);border-right:1px solid var(--sand);text-align:center}
+.mat thead th{position:sticky;top:0;background:var(--forest);color:var(--paper);padding:7px 8px;z-index:2;font-family:var(--mono);font-weight:600}
+.mat tbody th{position:sticky;left:0;background:var(--sand);padding:7px 10px;text-align:left;z-index:1;font:700 .8rem var(--sans);color:var(--deep);white-space:nowrap}
+.mat thead th:first-child{left:0;z-index:3}
+.mat td button{display:block;width:100%;min-width:52px;border:0;background:transparent;padding:8px 6px;font:.8rem var(--mono);color:var(--ink);cursor:pointer}
+.mat td button:hover{outline:2px solid var(--forest);outline-offset:-2px}
+.mat td button[aria-pressed="true"]{outline:3px solid var(--deep);outline-offset:-3px;font-weight:700}
+.mat td.z button{color:#8A9099}
+.bars{display:grid;gap:6px;margin-top:8px}
+.bar{display:grid;grid-template-columns:110px 1fr 108px;gap:10px;align-items:center;font:.84rem var(--sans)}
+.bar .t{font-family:var(--mono);text-align:right}
+.bar .tr{background:var(--sand);height:16px;border-radius:3px;overflow:hidden}
+.bar .tr i{display:block;height:100%;background:var(--forest)}
+.bar .n{color:var(--ink-2)}
+.explain{margin-top:14px;padding:14px 16px;background:var(--paper-2);border:1.5px solid var(--forest);border-radius:8px;font:.92rem/1.55 var(--sans)}
+.explain code{font-size:.86rem}
+.explain .eq{font-family:var(--mono);font-size:.88rem;display:block;margin:4px 0;padding:6px 10px;background:var(--sand);border-radius:5px;overflow-x:auto}
+.formula{max-width:var(--prose);margin:18px 0;padding:16px 20px;background:var(--paper-2);border:1px solid var(--sand-2);border-left:5px solid var(--forest);border-radius:0 8px 8px 0;font-size:1.1rem}
+.formula i{font-style:italic}
+.cloud{display:flex;flex-wrap:wrap;gap:4px 18px;align-items:baseline;justify-content:center;padding:22px 14px;background:var(--paper-2);border:1px solid var(--sand-2);border-radius:8px;min-height:120px}
+.cloud span{line-height:1.05;font-family:var(--serif);font-weight:700}
+.cloud-pair{display:grid;grid-template-columns:1fr 1fr;gap:14px}
+.cloud-pair h4{font:700 .92rem var(--sans);margin-bottom:6px}
+.cloud-pair .src{font:italic 1rem var(--serif);margin:0 0 8px}
+.flow6{max-width:var(--prose);list-style:none;margin:0;padding:0;counter-reset:f}
+.flow6 li{counter-increment:f;display:grid;grid-template-columns:2.4rem 1fr;gap:2px 10px;padding:12px 0;border-top:1px solid var(--sand-2)}
+.flow6 li::before{content:counter(f);grid-row:span 2;font:700 1.5rem var(--serif);color:var(--forest)}
+.flow6 b{font-family:var(--sans)}
+.flow6 span{color:var(--ink-2);font-family:var(--sans);font-size:.95rem}
+.reveal{margin:10px 0 0}
+.reveal .rv{margin-top:14px;display:none}
+.reveal .rv.show{display:block}
+.tbl td.c{text-align:center}
+@media (max-width:760px){.cmp,.cloud-pair{grid-template-columns:1fr}.bar{grid-template-columns:84px 1fr 80px}}
+.lab .seg,.lens .seg{border-color:var(--forest)}
+.lab .seg button{color:var(--forest)}
+.lab .seg button[aria-pressed="true"]{background:var(--forest);color:var(--paper)}
+.lab .seg button+button{border-left-color:var(--forest)}
+.hero .chip{border-color:var(--sage);background:transparent;color:var(--paper);text-align:left}
+.hero .chip:hover{background:#7A1A22}
+.hero .chip[aria-pressed="true"]{background:var(--paper);color:var(--deep)}
+.hero .tile.head{background:var(--sage);color:var(--deep);border-color:var(--sage)}
+.hero .acol .tile,.hero .grp .tile{font-size:clamp(.95rem,1.8vw,1.25rem);padding:6px 11px}
+
+/* ---------- session 3 additions ---------- */
+.vt{display:flex;flex-wrap:wrap;gap:16px 6px;align-items:flex-end;padding:4px 0}
+.vt .acol .lbl{font:700 .74rem var(--sans);color:var(--ink-2);min-height:1.2em}
+.hero .vt .acol .lbl{color:var(--sage)}
+.tile.vpos{background:var(--mint);border-color:var(--forest);color:var(--deep);box-shadow:0 2px 0 var(--forest)}
+.tile.vneg{background:var(--amber);border-color:var(--amber);color:var(--paper);box-shadow:0 2px 0 var(--ink)}
+.hero .tile.vpos{background:var(--paper);color:var(--deep);border-color:var(--paper);box-shadow:0 2px 0 #B3202A}
+.hero .tile.vneg{background:#1B1E23;color:var(--paper);border-color:var(--sage);box-shadow:0 2px 0 #000}
+.hero .tile.vneu{background:transparent;color:var(--sage);border-color:var(--sage);box-shadow:none}
+.vt .acol .lbl.p::before{content:"+";font-weight:800}
+.vt .acol .lbl.n::before{content:"\2212";font-weight:800}
+
+/* compound meter */
+.meter{margin:40px 8px 44px;position:relative;font-family:var(--sans)}
+.meter .trk{display:flex;height:18px;border-radius:9px;overflow:hidden;border:1.5px solid var(--ink-2);background:var(--paper-2)}
+.meter .z{display:flex;align-items:center;font:700 .72rem var(--sans);letter-spacing:.02em;padding:0 10px;color:var(--ink-2);white-space:nowrap;overflow:hidden}
+.meter .z.neg{flex:0 0 47.5%;background:repeating-linear-gradient(135deg,#C9CDD3 0 6px,#B8BDC4 6px 12px)}
+.meter .z.neu{flex:0 0 5%;background:var(--paper-2);border-left:1.5px solid var(--ink-2);border-right:1.5px solid var(--ink-2);padding:0}
+.meter .z.pos{flex:1;background:var(--mint);justify-content:flex-end;color:var(--deep)}
+.meter .mk{position:absolute;top:-30px;transform:translateX(-50%);transition:left .25s ease;text-align:center;pointer-events:none}
+.meter .mk b{display:block;background:var(--ink);color:var(--paper);font:700 .8rem var(--mono);padding:2px 8px;border-radius:4px;white-space:nowrap}
+.meter .mk::after{content:"";display:block;margin:0 auto;width:0;height:0;border:6px solid transparent;border-top-color:var(--ink);border-bottom:0}
+.meter .ticks{display:flex;justify-content:space-between;font:.74rem var(--sans);color:var(--ink-2);margin-top:6px}
+.meter .mid{position:absolute;left:50%;top:22px;transform:translateX(-50%);font:.72rem var(--sans);color:var(--ink-2);margin-top:6px;pointer-events:none;background:transparent}
+.hero .meter{margin-top:34px}
+.hero .meter .trk{border-color:var(--sage)}
+.hero .meter .ticks,.hero .meter .mid{color:var(--sage)}
+.hero .meter .mk b{background:var(--paper);color:var(--deep)}
+.hero .meter .mk::after{border-top-color:var(--paper)}
+
+/* pos/neu/neg stack */
+.stack{display:flex;height:34px;border-radius:7px;overflow:hidden;border:1.5px solid var(--ink-2);font:700 .8rem var(--mono)}
+.stack>div{display:flex;align-items:center;justify-content:center;min-width:0;overflow:hidden;white-space:nowrap;transition:flex-basis .25s}
+.stack .sp{background:var(--forest);color:var(--paper)}
+.stack .sn{background:var(--sage);color:var(--ink)}
+.stack .sg{background:repeating-linear-gradient(135deg,var(--amber) 0 6px,#3F454D 6px 12px);color:var(--paper)}
+.stack-key{display:flex;flex-wrap:wrap;gap:6px 18px;margin:8px 0 0;font:.84rem var(--sans);color:var(--ink-2)}
+.stack-key i{display:inline-block;width:14px;height:14px;border-radius:3px;vertical-align:-2px;margin-right:6px;border:1px solid var(--ink-2)}
+.stack-key .kp i{background:var(--forest)}.stack-key .kn i{background:var(--sage)}.stack-key .kg i{background:var(--amber)}
+
+.verdict{display:inline-flex;align-items:center;gap:8px;font:700 1rem var(--sans);padding:6px 14px;border-radius:999px;border:2px solid var(--ink);background:var(--paper-2)}
+.verdict.Positive{background:var(--mint);border-color:var(--forest);color:var(--deep)}
+.verdict.Negative{background:var(--amber);border-color:var(--amber);color:var(--paper)}
+.verdict.Neutral{background:var(--sand);color:var(--ink)}
+.rowflex{display:flex;flex-wrap:wrap;gap:12px 22px;align-items:center;margin:20px 0 14px}
+.big{font:700 2rem/1 var(--mono);color:var(--deep)}
+.big small{display:block;font:600 .74rem var(--sans);color:var(--ink-2);margin-top:4px}
+.lab textarea{min-height:64px}
+.wt{width:100%;border-collapse:collapse;font:.88rem var(--sans);margin-top:14px;background:var(--paper-2)}
+.wt th,.wt td{border:1px solid var(--sand-2);padding:6px 10px;text-align:left;vertical-align:top}
+.wt th{background:var(--sand);color:var(--deep)}
+.wt td.num{font-family:var(--mono);text-align:right;white-space:nowrap}
+.wt td .tag{display:inline-block;font:700 .72rem var(--sans);background:var(--mint);border:1px solid var(--forest);color:var(--deep);border-radius:4px;padding:0 6px;margin:0 4px 2px 0}
+.wt tr.zero td{color:#5A6068}
+.hint{font:.86rem/1.45 var(--sans);color:var(--ink-2);margin:10px 0 0}
+
+/* cue explorer bars */
+.cue{display:grid;gap:7px;margin-top:14px}
+.cue .r{display:grid;grid-template-columns:minmax(150px,1.2fr) 3fr 70px;gap:10px;align-items:center;font:.86rem var(--sans)}
+.cue .nm b{display:block}
+.cue .nm span{color:var(--ink-2);font-size:.78rem}
+.cue .tr{position:relative;height:20px;background:var(--sand);border-radius:4px}
+.cue .tr::before{content:"";position:absolute;left:50%;top:-3px;bottom:-3px;width:2px;background:var(--ink)}
+.cue .tr i{position:absolute;top:0;bottom:0;background:var(--forest)}
+.cue .tr i.neg{background:repeating-linear-gradient(135deg,var(--amber) 0 5px,#3F454D 5px 10px)}
+.cue .v{font:700 .86rem var(--mono);text-align:right}
+.cue .r button{all:unset;cursor:pointer;display:contents}
+.cue .r[aria-pressed="true"] .nm b{color:var(--forest);text-decoration:underline}
+
+/* plane */
+.plane{width:100%;max-width:640px;height:auto;display:block;margin:12px 0}
+.plane text{font-family:var(--sans)}
+.plane .ax{stroke:var(--ink-2);stroke-width:1.2}
+.plane .gr{stroke:var(--sand-2);stroke-width:1}
+.plane .q{font-size:11px;fill:var(--ink-2)}
+.plane .pt circle{fill:var(--forest);stroke:var(--paper);stroke-width:2}
+.plane .pt text{fill:var(--paper);font-size:11px;font-weight:700;text-anchor:middle}
+.plane .you circle{fill:none;stroke:var(--ink);stroke-width:3.5}.plane .you text{fill:var(--ink);font-size:10px;font-weight:700;text-anchor:middle}
+.plane .pt.sel circle{stroke:var(--ink);stroke-width:3}
+.plane .pt{cursor:pointer}
+
+/* emotion grid */
+.emo{display:grid;grid-template-columns:repeat(4,1fr);gap:10px;max-width:var(--wide);margin:22px 0}
+.emo button{font:700 .98rem var(--sans);padding:14px 10px;border:1.5px solid var(--forest);border-radius:10px;background:var(--paper-2);color:var(--deep);cursor:pointer;text-align:center}
+.emo button:hover{background:var(--mint)}
+.emo button[aria-pressed="true"]{background:var(--forest);color:var(--paper)}
+.emo button.sent{border-style:dashed;background:var(--sand)}
+.emo button.sent[aria-pressed="true"]{background:var(--ink);border-color:var(--ink)}
+.emo-detail{max-width:var(--wide);margin:-6px 0 22px;padding:14px 18px;background:var(--paper-2);border:1px solid var(--sand-2);border-left:5px solid var(--forest);border-radius:0 8px 8px 0;font:.95rem/1.5 var(--sans);min-height:3.2em}
+.emo-detail .tiles{display:flex;flex-wrap:wrap;gap:6px;margin-top:8px}
+mark.m{background:var(--mint);color:var(--deep);border-bottom:3px solid var(--forest);padding:0 2px;border-radius:2px;font-weight:600}
+.catrow{display:flex;flex-wrap:wrap;gap:4px;margin-top:4px}
+.cat{font:700 .72rem var(--sans);padding:1px 8px;border-radius:999px;border:1.5px solid var(--forest);background:var(--paper-2);color:var(--deep)}
+.cat.s{border-style:dashed;background:var(--sand)}
+.lexgrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(210px,1fr));gap:8px;margin-top:10px}
+.lexgrid div{background:var(--paper);border:1px solid var(--sand-2);border-radius:6px;padding:7px 10px;font:.84rem/1.35 var(--sans)}
+.lexgrid b{font-family:var(--mono);display:block}
+.bar.click{cursor:pointer}
+.bar.click[aria-pressed="true"] .t{font-weight:800;color:var(--forest)}
+.bar.click{all:unset;box-sizing:border-box;display:grid;grid-template-columns:110px 1fr 108px;gap:10px;align-items:center;font:.84rem var(--sans);cursor:pointer;padding:2px 4px;border-radius:5px;width:100%}
+.bar.click:hover{background:var(--mint)}
+.bar.click:focus-visible{outline:3px solid var(--moss)}
+.bar.click[aria-pressed="true"]{background:var(--mint);outline:1.5px solid var(--forest)}
+
+/* afinn diverging */
+.dv{display:grid;gap:6px;margin-top:12px}
+.dv .r{display:grid;grid-template-columns:110px 1fr 40px;gap:10px;align-items:center;font:.86rem var(--sans)}
+.dv .r .t{font-family:var(--mono);text-align:right}
+.dv .tr{position:relative;height:22px;background:var(--sand);border-radius:4px;background-image:linear-gradient(90deg,transparent calc(10% - 1px),var(--sand-2) calc(10% - 1px) 10%,transparent 10% calc(20% - 1px),var(--sand-2) calc(20% - 1px) 20%,transparent 20% calc(30% - 1px),var(--sand-2) calc(30% - 1px) 30%,transparent 30% calc(40% - 1px),var(--sand-2) calc(40% - 1px) 40%,transparent 40% calc(60% - 1px),var(--sand-2) calc(60% - 1px) 60%,transparent 60% calc(70% - 1px),var(--sand-2) calc(70% - 1px) 70%,transparent 70% calc(80% - 1px),var(--sand-2) calc(80% - 1px) 80%,transparent 80% calc(90% - 1px),var(--sand-2) calc(90% - 1px) 90%,transparent 90%)}
+.dv .tr::before{content:"";position:absolute;left:50%;top:-3px;bottom:-3px;width:2px;background:var(--ink)}
+.dv .tr i{position:absolute;top:0;bottom:0}
+.dv .tr i.p{background:var(--forest)}
+.dv .tr i.n{background:repeating-linear-gradient(135deg,var(--amber) 0 5px,#3F454D 5px 10px)}
+.dv .v{font:700 .86rem var(--mono)}
+.dv .axis{display:grid;grid-template-columns:110px 1fr 40px;gap:10px;font:.72rem var(--sans);color:var(--ink-2)}
+.dv .axis div{display:flex;justify-content:space-between}
+.sumline{display:flex;flex-wrap:wrap;gap:10px 28px;margin-top:16px;align-items:flex-end}
+.rep{display:flex;gap:4px;align-items:center}
+
+/* disagreement matrix */
+.dm{width:100%;border-collapse:collapse;font:.9rem var(--sans);background:var(--paper-2)}
+.dm th,.dm td{border:1px solid var(--sand-2);padding:9px 10px;text-align:center;vertical-align:middle}
+.dm thead th{background:var(--forest);color:var(--paper)}
+.dm tbody th{text-align:left;background:var(--mint);color:var(--deep);font-weight:600;min-width:210px}
+.dm td{font-weight:700;white-space:nowrap}
+.dm td small{display:block;font:500 .74rem var(--mono);color:inherit;opacity:.85}
+.dm td.up{background:var(--mint);color:var(--deep)}
+.dm td.dn{background:var(--amber);color:var(--paper)}
+.dm td.eq{background:var(--sand);color:var(--ink)}
+.dm tr.dis th::after{content:"Tools disagree";font:700 .72rem var(--sans);color:var(--forest);display:block}
+.dm tr.agr th::after{content:"Tools agree";font:700 .72rem var(--sans);color:var(--ink-2);display:block}
+.fourup{display:grid;grid-template-columns:repeat(4,1fr);gap:12px;margin-top:16px}
+.fourup>div{background:var(--paper-2);border:1.5px solid var(--forest);border-radius:10px;padding:12px 14px;font:.88rem/1.4 var(--sans)}
+.fourup h4{font:700 1rem var(--sans);margin-bottom:6px}
+.fourup .kv{font:700 1.15rem var(--mono);color:var(--deep)}
+.fourup .arrow{font:700 .84rem var(--sans);margin-top:6px}
+.choice{display:flex;flex-wrap:wrap;gap:8px;margin-top:10px}
+.choice button{font:700 .92rem var(--sans);padding:9px 16px;border-radius:8px;border:1.5px solid var(--forest);background:var(--paper-2);color:var(--forest);cursor:pointer}
+.choice button:hover{background:var(--mint)}
+.choice button[aria-pressed="true"]{background:var(--forest);color:var(--paper)}
+.promptbox{max-width:var(--prose);margin:16px 0;border:1.5px solid var(--forest);border-radius:10px;background:var(--paper-2);overflow:hidden}
+.promptbox .ph{display:flex;justify-content:space-between;align-items:center;background:var(--sand);padding:8px 14px;font:700 .88rem var(--sans);color:var(--deep)}
+.promptbox pre{margin:0;padding:14px 16px;white-space:pre-wrap;font:.9rem/1.55 var(--sans);background:transparent}
+.tasks{max-width:var(--prose);margin:14px 0;padding-left:1.3em}
+.tasks li{margin:6px 0}
+.keepin{max-width:var(--prose);margin:22px 0;border:1.5px solid var(--amber);background:#D2D6DB;border-radius:10px;padding:14px 18px}
+.keepin ul{margin:6px 0 0;padding-left:1.2em;font:.95rem/1.5 var(--sans)}
+.keepin strong.t{font:700 .95rem var(--sans);color:var(--amber)}
+.behav{max-width:var(--wide);display:grid;grid-template-columns:repeat(auto-fit,minmax(230px,1fr));gap:12px;margin:22px 0;padding:0;list-style:none}
+.behav li{border:1.5px solid var(--forest);border-radius:12px;background:var(--paper-2);padding:14px 16px;font:.95rem/1.45 var(--sans)}
+.behav li b{display:block;font:700 1rem var(--serif);color:var(--deep);margin-bottom:4px}
+.takeaways{max-width:var(--prose);counter-reset:k;padding:0;list-style:none;margin:16px 0}
+.takeaways li{counter-increment:k;display:grid;grid-template-columns:2.2rem 1fr;padding:11px 0;border-top:1px solid var(--sand-2)}
+.takeaways li::before{content:counter(k);font:700 1.2rem var(--serif);color:var(--moss)}
+.two3{display:grid;grid-template-columns:1fr 1fr 1fr;gap:14px;max-width:var(--wide);margin:22px 0}
+.two3>div{border:1.5px solid var(--forest);border-radius:12px;background:var(--paper-2);padding:16px}
+.two3 h4{font:700 1.05rem var(--sans);margin-bottom:6px;color:var(--deep)}
+.two3 .mark{font:700 .8rem var(--sans);display:inline-block;padding:2px 10px;border-radius:999px;margin-bottom:8px;border:1.5px solid var(--forest);background:var(--mint)}
+.classify{display:grid;gap:12px;max-width:var(--wide)}
+.classify .row{display:grid;grid-template-columns:1fr auto;gap:10px 18px;align-items:center;background:var(--paper-2);border:1px solid var(--sand-2);border-radius:10px;padding:12px 16px}
+.classify .row .fbk{grid-column:1/-1;font:.9rem var(--sans);color:var(--ink-2);min-height:0}
+.classify q{font:600 1.02rem var(--mono);quotes:none}
+.hero .strip-wrap .chips .chip{background:transparent;color:var(--paper);border-color:var(--sage)}
+.hero .strip-wrap .chips .chip[aria-pressed="true"]{background:var(--paper);color:var(--deep)}
+.scale3{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-top:12px;font:.84rem var(--sans)}
+.scale3>div{background:var(--paper-2);border:1px solid var(--sand-2);border-radius:8px;padding:8px 12px}
+.scale3 b{font-family:var(--mono)}
+@media (max-width:900px){.fourup{grid-template-columns:1fr 1fr}.two3{grid-template-columns:1fr}.emo{grid-template-columns:repeat(2,1fr)}}
+@media (max-width:600px){.fourup{grid-template-columns:1fr}.cue .r{grid-template-columns:1fr 70px}.cue .r .tr{grid-column:1/-1;order:3}.dv .r,.dv .axis{grid-template-columns:84px 1fr 34px}.classify .row{grid-template-columns:1fr}.scale3{grid-template-columns:1fr}.bar.click{grid-template-columns:84px 1fr 80px}.dm tbody th{min-width:150px}}
+
+/* ---------- session 4 additions ---------- */
+:root{--t0:#A3161F;--t1:#2F343B;--t2:#B8BDC4;--t3:#F2DADB}
+.t0{background:var(--t0);color:#fff}
+.t1{background:repeating-linear-gradient(135deg,#2F343B 0 6px,#454B54 6px 12px);color:#fff}
+.t2{background:var(--t2);color:var(--ink)}
+.t3{background:var(--t3);color:var(--deep);box-shadow:inset 0 0 0 1.5px var(--forest)}
+.tpill{display:inline-block;font:700 .74rem var(--mono);padding:1px 8px;border-radius:999px;margin-right:4px}
+.thl{border-radius:3px;padding:0 3px;font-weight:700}
+.thl.sound{background:var(--mint);color:var(--deep);border-bottom:3px solid var(--forest)}
+.thl.tuning{background:var(--amber);color:var(--paper);border-bottom:3px solid var(--ink)}
+.thl.price{background:var(--sand);color:var(--ink);border-bottom:3px double var(--ink)}
+.revs{display:grid;gap:12px;grid-template-columns:repeat(auto-fit,minmax(280px,1fr));margin:16px 0}
+.revs blockquote{margin:0;background:var(--paper-2);border:1px solid var(--sand-2);border-left:5px solid var(--forest);border-radius:0 10px 10px 0;padding:14px 18px;font:1.12rem/1.65 var(--serif)}
+.revs blockquote small{display:block;font:700 .76rem var(--sans);color:var(--ink-2);margin-bottom:6px}
+.hero .revs blockquote{background:rgba(255,255,255,.08);border-color:var(--paper);color:var(--paper)}
+.hero .revs blockquote small{color:var(--sage)}
+.hero .thl.sound{background:var(--paper);color:var(--deep);border-bottom-color:#B3202A}
+.hero .thl.tuning{background:#1B1E23;color:var(--paper);border-bottom-color:var(--sage)}
+.hero .thl.price{background:transparent;color:var(--paper);border-bottom-color:var(--sage)}
+.hero .chip.th{border-color:var(--sage);color:var(--paper);background:transparent}
+.hero .chip.th[aria-pressed="true"]{background:var(--paper);color:var(--deep)}
+.kv2{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px;margin:14px 0}
+.kv2>div{background:var(--paper-2);border:1px solid var(--sand-2);border-radius:8px;padding:10px 14px;font:.82rem var(--sans);color:var(--ink-2)}
+.kv2 b{display:block;font:700 1.25rem var(--mono);color:var(--deep)}
+.cols2{display:grid;grid-template-columns:1fr 1fr;gap:18px;margin:12px 0}
+.hist{display:flex;align-items:flex-end;gap:6px;height:170px;border-bottom:2px solid var(--ink);padding:0 4px;margin-top:8px}
+.hist button,.hist div.b{all:unset;box-sizing:border-box;flex:1;display:flex;flex-direction:column;justify-content:flex-end;align-items:center;height:100%;font:700 .78rem var(--mono);gap:3px}
+.hist button{cursor:pointer}
+.hist i{display:block;width:100%;background:var(--forest);border-radius:3px 3px 0 0;min-height:2px}
+.hist button:hover i{background:var(--moss)}
+.hist button[aria-pressed="true"] i{background:var(--ink)}
+.hist button:focus-visible{outline:3px solid var(--moss)}
+.hlab{display:flex;gap:6px;padding:4px 4px 0;font:.74rem var(--sans);color:var(--ink-2)}
+.hlab span{flex:1;text-align:center}
+.rtab{width:100%;border-collapse:collapse;font:.86rem var(--sans);background:var(--paper-2)}
+.rtab th,.rtab td{border:1px solid var(--sand-2);padding:6px 10px;text-align:left;vertical-align:top}
+.rtab th{background:var(--sand);color:var(--deep)}
+.rtab td.m{font-family:var(--mono);white-space:nowrap}
+.scrollbox{max-height:420px;overflow:auto;border:1px solid var(--sand-2);border-radius:8px}
+.pipe{display:grid;gap:8px;margin-top:14px}
+.pipe .st{display:grid;grid-template-columns:34px 1fr;gap:12px;align-items:start;background:var(--paper-2);border:1px solid var(--sand-2);border-radius:8px;padding:10px 14px}
+.pipe .st .no{font:700 1.2rem var(--serif);color:var(--moss)}
+.pipe .st b{display:block;font:700 .9rem var(--sans);margin-bottom:3px}
+.pipe .st .v{font:.92rem/1.7 var(--mono);word-break:break-word}
+.pipe .st .v s{background:var(--sand);color:#5A6068;padding:0 4px;border-radius:3px;text-decoration-thickness:2px}
+.pipe .st .v em{font-style:normal;background:var(--mint);border-bottom:2px solid var(--forest);padding:0 4px;border-radius:3px}
+.kwic{display:grid;gap:6px;margin-top:12px}
+.kwic .r{display:grid;grid-template-columns:1fr auto 1fr;gap:10px;align-items:baseline;background:var(--paper-2);border:1px solid var(--sand-2);border-radius:6px;padding:7px 12px;font:.9rem var(--mono)}
+.kwic .l{text-align:right;color:var(--ink-2)}.kwic .c{font-weight:800;color:var(--forest);background:var(--mint);padding:0 6px;border-radius:3px}
+.kwic .r small{grid-column:1/-1;font:600 .74rem var(--sans);color:var(--ink-2)}
+.postok{display:flex;flex-wrap:wrap;gap:12px 6px;margin-top:12px}
+.postok .acol .lbl{font:700 .7rem var(--mono);color:var(--ink-2)}
+.tile.kept{background:var(--forest);color:var(--paper);border-color:var(--forest)}
+.tile.drop{background:transparent;color:#5A6068;border-style:dashed;text-decoration:line-through}
+.stk{display:flex;height:30px;border-radius:6px;overflow:hidden;border:1.5px solid var(--ink-2);font:700 .74rem var(--mono)}
+.stk>div{display:flex;align-items:center;justify-content:center;white-space:nowrap;overflow:hidden;min-width:0}
+.dtab{width:100%;border-collapse:collapse;font:.84rem var(--sans)}
+.dtab td{padding:5px 8px;border-bottom:1px solid var(--sand-2);vertical-align:middle}
+.dtab td.id{font:700 .8rem var(--mono);width:34px}
+.dtab td.tk{width:32%;color:var(--ink-2);font:.8rem var(--mono)}
+.dtab tr.sel td{background:var(--mint)}
+.dtab button{all:unset;cursor:pointer;display:block;width:100%}
+.dtab button:focus-visible{outline:3px solid var(--moss)}
+.tkey{display:flex;flex-wrap:wrap;gap:6px 14px;font:.82rem var(--sans);margin:10px 0 0}
+.map{width:100%;max-width:420px;height:auto;display:block}
+.map .bub{cursor:pointer}
+.map .bub circle{stroke:var(--ink);stroke-width:2}
+.map .bub text{font:700 13px var(--mono);text-anchor:middle;pointer-events:none}
+.map .bub.sel circle{stroke-width:5}
+.map .ax{stroke:var(--sand-2);stroke-width:1}
+.exgrid{display:grid;grid-template-columns:minmax(260px,420px) 1fr;gap:24px;align-items:start}
+.sliders{display:grid;gap:10px;margin:12px 0}
+.sliders label{display:grid;grid-template-columns:90px 1fr 56px;gap:10px;align-items:center;font:700 .86rem var(--sans)}
+.sliders input[type=range]{width:100%;accent-color:var(--forest)}
+.sliders output{font:700 .86rem var(--mono);text-align:right}
+.dirdocs{display:grid;gap:8px;margin-top:12px}
+.drawn{display:flex;flex-wrap:wrap;gap:8px 6px;margin-top:12px}
+.drawn .acol .lbl{font:700 .7rem var(--mono);color:var(--ink-2)}
+.wflow{counter-reset:w;display:grid;gap:10px;margin:18px 0;padding:0;list-style:none;max-width:var(--wide)}
+.wflow li{counter-increment:w;display:grid;grid-template-columns:2.4rem 1fr;gap:10px;background:var(--paper-2);border:1px solid var(--sand-2);border-left:5px solid var(--forest);border-radius:0 10px 10px 0;padding:10px 16px;font:.98rem/1.45 var(--sans)}
+.wflow li::before{content:counter(w);font:700 1.5rem var(--serif);color:var(--moss)}
+.wflow li a{color:var(--deep);font-weight:700}
+.tinyhint{font:.8rem var(--sans);color:var(--ink-2)}
+.mixbar{max-width:560px;margin:14px 0}
+@media (max-width:900px){.cols2,.exgrid{grid-template-columns:1fr}.dtab td.tk{display:none}.kwic .r{grid-template-columns:1fr}.kwic .l{text-align:left}}
+@media (max-width:600px){.sliders label{grid-template-columns:70px 1fr 48px}.pipe .st{grid-template-columns:26px 1fr}}
+.op{border-radius:3px;padding:0 3px;font-weight:700}
+.op.p{background:var(--mint);color:var(--deep);border-bottom:3px solid var(--forest)}
+.op.p::before{content:"\25B2 ";font-size:.7em}
+.op.n{background:var(--amber);color:var(--paper);border-bottom:3px solid var(--ink)}
+.op.n::before{content:"\25BC ";font-size:.7em}
+.verd{max-width:var(--prose);margin:10px 0 0;font:.95rem/1.5 var(--sans)}
+.hero .strip-note{color:var(--sage)}
+select{max-width:100%;font:.92rem var(--sans);padding:8px 10px;border:1.5px solid var(--forest);border-radius:8px;background:var(--paper-2);color:var(--ink)}
+@media (max-width:600px){.bars .bar[style*="190px"]{grid-template-columns:70px 1fr 110px!important}}
+
+/* ---------- session 5 additions ---------- */
+.eq{max-width:var(--prose);margin:18px 0;padding:14px 20px;background:var(--paper-2);border:1px solid var(--sand-2);border-left:5px solid var(--forest);border-radius:0 8px 8px 0;font:italic 1.18rem/1.5 var(--serif);overflow-x:auto;white-space:nowrap}
+.eq .u{font-style:normal}
+.eq sub,.eq sup{font-size:.7em;line-height:0}
+.fr{display:inline-flex;flex-direction:column;vertical-align:middle;text-align:center;margin:0 .2em}
+.fr>span:first-child{border-bottom:1.5px solid var(--ink);padding:0 .3em}
+.fr>span:last-child{padding:0 .3em}
+.eqs{max-width:var(--prose);font:.95rem/1.5 var(--sans);color:var(--ink-2);margin:-8px 0 18px}
+.eqs b{color:var(--deep)}
+.plot{display:block;width:100%;height:auto;background:var(--paper-2);border:1px solid var(--sand-2);border-radius:10px}
+.plot text{font:12px var(--sans);fill:var(--ink-2)}
+.plot .lbl{font:700 13px var(--sans);fill:var(--ink)}
+.plot .gr{stroke:var(--sand);stroke-width:1}
+.plot .ax{stroke:var(--sand-2);stroke-width:1.5}
+.plot .pt{cursor:pointer}
+.plot .pt:focus-visible{outline:none}
+.plot .pt:focus-visible .ring{stroke:var(--moss);stroke-width:3}
+.plot .ring{fill:none;stroke:transparent}
+.split{display:grid;grid-template-columns:minmax(0,1.15fr) minmax(0,1fr);gap:22px;align-items:start}
+@media (max-width:820px){.split{grid-template-columns:1fr}.cmp,.two3{grid-template-columns:1fr}}
+.mx{border-collapse:collapse;font:.9rem var(--sans);margin:6px 0}
+.mx th,.mx td{border:1px solid var(--sand-2);padding:6px 10px;text-align:center;min-width:44px}
+.mx thead th{background:var(--forest);color:var(--paper)}
+.mx tbody th{background:var(--mint);color:var(--deep);text-align:left}
+.mx td.h0{color:var(--ink-2)}
+.mx td.h1{background:#E9C6C8}.mx td.h2{background:#D98E93;color:#1B1E23;font-weight:700}
+.mx td.sel{outline:3px solid var(--deep);outline-offset:-3px}
+.mx td.v{font-family:var(--mono)}
+.mx td.self{background:var(--sand);color:var(--ink-2)}
+.mx.sim td.hi{background:var(--forest);color:var(--paper);font-weight:700}
+.mx.sim td.mid{background:#E9C6C8}
+.sl{display:grid;grid-template-columns:230px 1fr 64px;gap:8px 12px;align-items:center;font:.9rem var(--sans);margin:6px 0}
+.sl label{font-weight:600;color:var(--deep)}
+.sl output{font-family:var(--mono);text-align:right}
+.sl input[type=range]{width:100%;accent-color:var(--forest)}
+@media (max-width:560px){.sl{grid-template-columns:1fr 56px}.sl label{grid-column:1/-1}}
+.calc{margin-top:14px;border:1.5px solid var(--forest);border-radius:8px;background:var(--paper-2);font:.92rem/1.5 var(--sans)}
+.calc div{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:4px 14px;padding:8px 14px;border-top:1px solid var(--sand-2)}
+.calc div:first-child{border-top:0}
+.calc span{color:var(--ink-2)}
+.calc b{font-family:var(--mono);color:var(--deep);text-align:right}
+.calc .res2{background:var(--forest);color:var(--paper)}
+.calc .res2 span,.calc .res2 b{color:var(--paper)}
+.shift{display:flex;flex-wrap:wrap;gap:8px 24px;margin-top:12px;font:.92rem var(--sans)}
+.shift b{font-family:var(--mono)}
+.tree{display:block;width:100%;max-width:560px;height:auto;margin:0 auto}
+.tree text{font:13px var(--sans);fill:var(--ink)}
+.tree .nd{fill:var(--paper-2);stroke:var(--ink-2);stroke-width:1.5}
+.tree .lf{fill:var(--sand);stroke:var(--ink-2);stroke-width:1.5}
+.tree .path{stroke:var(--forest);stroke-width:4}
+.tree .edge{stroke:var(--sand-2);stroke-width:2.5}
+.tree .hit rect{fill:var(--forest);stroke:var(--deep);stroke-width:2}
+.tree .hit text{fill:var(--paper);font-weight:700}
+.tree .pl{font:700 12px var(--mono);fill:var(--deep)}
+.scale{display:grid;gap:10px;margin-top:10px}
+.scale .r{display:grid;grid-template-columns:150px 1fr 120px;gap:10px;align-items:center;font:.9rem var(--sans)}
+.scale .r b{color:var(--deep)}
+.scale .tr{background:var(--sand);height:20px;border-radius:4px;overflow:hidden;position:relative}
+.scale .tr i{display:block;height:100%;min-width:3px;background:var(--forest)}
+.scale .r:nth-child(2) .tr i{background:var(--amber)}
+.scale .r:nth-child(3) .tr i{background:repeating-linear-gradient(45deg,var(--moss) 0 6px,#E9C6C8 6px 12px)}
+.scale .n{font-family:var(--mono);text-align:right}
+@media (max-width:560px){.scale .r{grid-template-columns:1fr 100px}.scale .r b{grid-column:1/-1}}
+.win{display:flex;flex-wrap:wrap;gap:6px;margin:10px 0}
+.win button.tile{cursor:pointer}
+.win .tile.cen{background:var(--deep);color:var(--paper);border-color:var(--deep);box-shadow:0 2px 0 var(--ink)}
+.win .tile.ctx{background:var(--mint);border-color:var(--forest);border-width:2px}
+.win .tile.out{opacity:.6}
+.pairs{display:flex;flex-wrap:wrap;gap:8px;margin:8px 0}
+.pairs .pr{font:.9rem var(--mono);background:var(--paper-2);border:1px solid var(--forest);border-radius:4px;padding:3px 9px}
+.pairs .pr i{font-style:normal;color:var(--forest);font-weight:700}
+.dir2{display:grid;grid-template-columns:1fr 1fr;gap:16px;margin-top:14px}
+@media (max-width:700px){.dir2{grid-template-columns:1fr}}
+.dir2>div{border:1.5px solid var(--forest);border-radius:10px;background:var(--paper-2);padding:12px 14px}
+.dir2 h4{font:700 .95rem var(--sans);margin-bottom:6px;color:var(--deep)}
+.kpi{display:flex;flex-wrap:wrap;gap:10px 26px;margin:12px 0 0;font:.92rem var(--sans)}
+.kpi b{font:700 1.5rem var(--serif);color:var(--deep);display:block;line-height:1.1}
+.kpi small{color:var(--ink-2)}
+.rk{display:grid;gap:8px;margin-top:10px}
+.rk .r{display:grid;grid-template-columns:90px 1fr 70px;gap:10px;align-items:center;font:.9rem var(--sans)}
+.rk .r .tr{background:var(--sand);height:18px;border-radius:3px;overflow:hidden}
+.rk .r .tr i{display:block;height:100%;background:var(--forest)}
+.rk .r.neg .tr i{background:repeating-linear-gradient(45deg,var(--amber) 0 5px,var(--sand-2) 5px 10px)}
+.rk .r b{font-family:var(--mono);font-weight:700}
+.rk .r .nm{font-weight:700;color:var(--deep)}
+.rk .r .nm small{display:block;font:.72rem var(--sans);color:var(--ink-2);font-weight:400}
+.pt5 td.sim{font-family:var(--mono);font-weight:700;white-space:nowrap}
+.pt5 .sb{display:block;height:6px;background:var(--forest);border-radius:3px;margin-top:3px}
+.ptabs{display:flex;flex-wrap:wrap;gap:6px;margin-bottom:12px}
+.ptabs button{font:700 .86rem var(--sans);padding:8px 12px;border:1.5px solid var(--forest);background:var(--paper-2);color:var(--forest);border-radius:6px;cursor:pointer;text-align:left}
+.ptabs button[aria-selected="true"]{background:var(--forest);color:var(--paper)}
+.ppane{border:1px solid var(--sand-2);border-radius:10px;background:var(--paper-2);padding:16px 18px}
+.ppane h3{font-size:1.2rem;margin-bottom:6px}
+.legend2{display:flex;flex-wrap:wrap;gap:6px 18px;font:.84rem var(--sans);color:var(--ink-2);margin:8px 0}
+select{max-width:100%}
+.hero-grid{display:grid;grid-template-columns:1fr 1fr;gap:18px;max-width:900px}
+@media (max-width:700px){.hero-grid{grid-template-columns:1fr}}
+.hero input[type=text]{width:100%;font:1rem/1.4 var(--mono);padding:10px 12px;border:1.5px solid var(--sage);border-radius:6px;background:#2B0A0E;color:#fff}
+.hero input[type=text]:focus-visible{outline:3px solid #fff}
+.split>*,.dir2>*{min-width:0}.lab .body{min-width:0}
+
+</style>
+</head>
+<body>
+<a class="skip" href="#main">Skip to content</a>
+
+<header class="hero" id="top">
+  <div class="hero-in">
+    <h1>Natural Language Processing 5 post read</h1>
+    <p class="sub">Meaning in numbers: word embeddings, Word2Vec and semantic search</p>
+    <p class="lead">A scientist searches for <em>heart inflammation after infection</em>. A relevant paper says <em>cardiac injury following viral illness</em>. Compare the two below and count the words they share.</p>
+    <div class="strip-wrap">
+      <div id="heroLab"></div>
+    </div>
+  </div>
+</header>
+
+<div class="mtoc"><details><summary>Contents</summary><ol id="mtocList"></ol></details></div>
+
+<div class="shell">
+<nav class="rail" aria-label="Sections">
+  <h2>Contents</h2>
+  <ol id="railList"></ol>
+  <div class="prog" aria-hidden="true"><i id="progBar"></i></div>
+</nav>
+
+<main id="main">
+
+<section class="s pre-s" id="intro" aria-label="Overview and learning objectives">
+  <div class="prose">
+    <h2 style="font-size:1.7rem;margin-bottom:10px">What you will be able to do</h2>
+    <p>This post shows how words become vectors that capture meaning, and how those vectors can power a semantic search engine over research papers.</p>
+  </div>
+  <ol class="outcomes">
+    <li>Explain why exact word overlap misses relevant papers, and what semantic search does instead.</li>
+    <li>Contrast discrete (one-hot) representations with dense word embeddings.</li>
+    <li>Describe how SVD turns a word&ndash;document matrix into reduced word vectors.</li>
+    <li>Explain how Word2Vec learns from context, and distinguish CBOW from Skip-Gram.</li>
+    <li>Compare full Softmax, negative sampling and hierarchical Softmax, and follow one weight update by hand.</li>
+    <li>Prepare CORD-19 abstracts, train Word2Vec with Gensim, and build abstract centroids.</li>
+    <li>Rank papers with cosine similarity, and say what a ranking does and does not prove.</li>
+  </ol>
+  <div class="call"><strong class="t">About the data</strong><p>The runnable lesson downloads a small sample of real CORD-19 metadata (500 records requested, 478 kept after cleaning). It does not download the full collection. The tiny word&ndash;document matrix in Section 3 is illustrative, not a CORD-19 measurement. Outputs from the CORD-19 sample are shown as the lesson printed them.</p></div>
+</section>
+
+<!-- 1 -->
+<section class="s" id="s1" data-title="Maya's search problem">
+  <div class="s-head"><span class="n">1</span><h2>Business case: COVID-19 research discovery</h2><p>Finding papers by meaning, not by spelling.</p></div>
+  <div class="prose">
+    <p>In the last session, Maya used LDA to discover recurring themes in customer reviews. Now imagine a research team facing thousands of COVID-19 papers. A scientist searches for <em>&ldquo;heart inflammation after infection&rdquo;</em>. A relevant paper may say <em>&ldquo;cardiac injury following viral illness&rdquo;</em> and never use the exact query words.</p>
+    <p>A research search engine should retrieve papers about related concepts, not only papers containing the same character strings.</p>
+  </div>
+  <div class="cmp">
+    <div><h4>Keyword search</h4><p>Query: <em>heart inflammation after infection</em>. Relevant abstract wording: <em>cardiac injury following viral illness</em>. It depends heavily on the overlap of exact terms.</p></div>
+    <div><h4>Semantic search</h4><p>Compares vector representations that can encode contextual similarity, so related wording can still end up close together.</p></div>
+  </div>
+  <div class="acc">
+    <details><summary>Would a search engine based only on exact word overlap find that paper? What information is missing?</summary><div class="ans"><p>No. After common words are removed, the query and the abstract wording share no terms (see the comparison at the top of the page). What is missing is the knowledge that <em>heart</em> and <em>cardiac</em>, or <em>infection</em> and <em>viral illness</em>, are related. Today we represent words numerically so that similar meanings sit close together in a vector space, then use those vectors to retrieve relevant papers.</p></div></details>
+  </div>
+  <figure class="fig"><img src="https://d2beiqkhq929f0.cloudfront.net/public_assets/assets/000/255/080/original/01_keyword_vs_semantic_search.png?1795542089" alt="Illustration contrasting keyword search with semantic search" loading="lazy" onerror="this.closest('figure').remove()"></figure>
+  <div class="call warn"><strong class="t">Scope check</strong><p>Semantic similarity is not the same as factual verification. A search engine ranks candidates; a researcher still reads and validates the paper.</p></div>
+</section>
+
+<!-- 2 -->
+<section class="s" id="s2" data-title="From IDs to embeddings">
+  <div class="s-head"><span class="n">2</span><h2>From discrete representations to word embeddings</h2><p>Identity versus similarity.</p></div>
+  <div class="cmp">
+    <div><h4>Discrete representation</h4><p>A word is represented by an ID or a sparse indicator/count vector. In one-hot encoding, each vocabulary item gets its own position. Different words have no built-in notion of similarity.</p></div>
+    <div><h4>Continuous representation (embedding)</h4><p>A word is mapped to a dense vector of real numbers, such as <code>[0.21, -0.08, 0.44, ...]</code>. The dimensions are learned and are not usually human-readable labels. Words used in similar contexts tend to acquire similar vectors.</p></div>
+  </div>
+  <div class="prose">
+    <p><strong>Analogy.</strong> A library catalogue gives each book a unique shelf code, which is discrete identity. A recommendation map places books with related subjects near each other, which is continuous similarity.</p>
+  </div>
+  <div class="lab" id="oneHotLab"></div>
+  <div class="cmp">
+    <div><h4>Syntactic relationships</h4><p>Grammatical or structural patterns, such as singular/plural or verb tense.</p></div>
+    <div><h4>Semantic relationships</h4><p>Meaning-related patterns, such as <em>doctor</em> and <em>physician</em>, or <em>virus</em> and <em>pathogen</em>.</p></div>
+  </div>
+  <div class="call warn"><strong class="t">One vector per word type</strong><p>Static Word2Vec gives one vector per word type. It cannot fully distinguish different senses of an ambiguous word such as &ldquo;bank&rdquo;. Contextual models address this limitation later.</p></div>
+  <figure class="fig"><img src="https://d2beiqkhq929f0.cloudfront.net/public_assets/assets/000/255/113/original/02_word_embeddings.png?1795547562" alt="Illustration of words placed in an embedding space" loading="lazy" onerror="this.closest('figure').remove()"></figure>
+</section>
+
+<!-- 3 -->
+<section class="s" id="s3" data-title="SVD-based embeddings">
+  <div class="s-head"><span class="n">3</span><h2>SVD-based embeddings: build a matrix, then reduce it</h2><p>A count-based route that came before Word2Vec.</p></div>
+  <div class="prose">
+    <p>Build a <strong>word&ndash;document matrix</strong>, where rows are words, columns are documents, and each cell records a count or weighted count. Alternatively, build a <strong>word&ndash;word co-occurrence matrix</strong>, where each cell counts how often two words appear near one another in a context window.</p>
+    <p>Such a matrix can be large and sparse. <strong>Singular Value Decomposition (SVD)</strong> factorizes a matrix into components, commonly written as:</p>
+  </div>
+  <div class="eq" role="math" aria-label="X equals U Sigma V transpose">X = U&thinsp;&Sigma;&thinsp;V<sup>T</sup></div>
+  <div class="prose">
+    <p>When we keep only selected singular components, the columns of <strong>U</strong> describe word directions in a lower-dimensional latent space. These reduced coordinates can be used as word representations.</p>
+  </div>
+  <div class="two3" style="grid-template-columns:1fr 1fr">
+    <div><h4>Why reduce dimensions?</h4><p>It compresses co-occurrence patterns, reduces noise, and makes similarity computations more manageable.</p></div>
+    <div><h4>Limitations</h4><p>SVD can be computationally expensive for large matrices. Choices of weighting, window and retained dimensions matter. It is not the same training objective as Word2Vec.</p></div>
+  </div>
+
+  <div class="prose"><h3 style="font-size:1.3rem;margin:1.4em 0 .5em">Demonstration: a tiny word&ndash;document matrix</h3>
+    <p>The numbers below are illustrative, not a CORD-19 measurement. Click a word, or any row of the matrix, to see where it lands after reduction to two dimensions.</p></div>
+  <div class="lab" id="svdLab"></div>
+  <details class="code"><summary>View the code</summary>
+<pre>import numpy as np
+import pandas as pd
+from IPython.display import display
+from sklearn.decomposition import TruncatedSVD
+
+word_document = pd.DataFrame(
+    [[2, 0, 1, 0],
+     [1, 0, 2, 0],
+     [0, 2, 0, 1],
+     [0, 1, 0, 2],
+     [1, 1, 0, 0]],
+    index=["virus", "viral", "heart", "cardiac", "study"],
+    columns=["paper_1", "paper_2", "paper_3", "paper_4"]
+)
+display(word_document)
+
+svd = TruncatedSVD(n_components=2, random_state=7)
+word_vectors_svd = svd.fit_transform(word_document.values)
+svd_vectors_df = pd.DataFrame(
+    word_vectors_svd, index=word_document.index, columns=["dim_1", "dim_2"]
+)
+print("Reduced word representations:")
+display(svd_vectors_df.round(3))
+print("Explained variance ratio:", svd.explained_variance_ratio_.round(3))</pre>
+    <div class="res"><b>Output printed in the lesson</b>Reduced word representations:
+         dim_1  dim_2
+virus    1.550   -1.5
+viral    1.428   -1.5
+heart    1.550    1.5
+cardiac  1.428    1.5
+study    1.115    0.0
+
+Explained variance ratio: [0.011 0.75 ]</div>
+  </details>
+  <div class="call"><strong class="t">Reading the plot</strong><p>Which words appear close in the reduced space? Does the plot prove that they are synonyms? No. This is a low-dimensional projection of co-occurrence structure, not a dictionary of meanings.</p></div>
+  <div class="quiz" data-quiz="q1"></div>
+</section>
+
+<!-- 4 -->
+<section class="s" id="s4" data-title="Word2Vec: learning from context">
+  <div class="s-head"><span class="n">4</span><h2>Word2Vec: learn from context prediction</h2><p>Words that occur in similar contexts get similar vectors.</p></div>
+  <div class="prose">
+    <p><strong>Core idea.</strong> Words that occur in similar contexts tend to have similar representations. Word2Vec learns vectors by predicting context relationships from text.</p>
+    <p>Imagine the sentence &ldquo;the patient received antiviral treatment&rdquo;. A model repeatedly sees words in local windows. It learns parameters that make observed word/context pairs more likely than unrelated pairs.</p>
+    <p><strong>Context window.</strong> For a target position, a window of nearby words defines which words count as context. A small window tends to emphasize local, syntactic relations; a wider window may capture broader topical associations. This is a tendency, not a universal guarantee.</p>
+  </div>
+  <div class="cmp">
+    <div><h4>CBOW (Continuous Bag of Words)</h4><p>Use the surrounding context words to predict the target word.</p></div>
+    <div><h4>Skip-Gram</h4><p>Use the target word to predict the surrounding context words.</p></div>
+  </div>
+  <div class="prose">
+    <p><strong>Example.</strong> In &ldquo;the patient received antiviral treatment&rdquo;, CBOW might use <code>[patient, received, treatment]</code> to predict a centre word (depending on the chosen window). Skip-Gram takes a centre word such as <code>antiviral</code> and predicts its nearby context words. Try it yourself:</p>
+  </div>
+  <div class="lab" id="winLab"></div>
+  <div class="prose">
+    <p><strong>Loss intuition.</strong> Increase scores for observed target/context pairs and reduce scores for implausible pairs. The model updates vector parameters using gradient-based optimization.</p>
+  </div>
+  <div class="call warn"><strong class="t">Limitations</strong><p>Rare words have little training evidence. Static embeddings are context-independent. Domain-specific corpora may produce domain-specific meanings.</p></div>
+  <div class="quiz" data-quiz="q2"></div>
+  <h3 style="max-width:var(--prose);font-size:1.3rem;margin:1.6em 0 .5em">AI activity: be the context-window designer</h3>
+  <div class="prose"><p>Paste this prompt into an AI assistant, then check the window boundaries yourself. Ask it to repeat with window size 1 and compare the number of pairs. An AI can help enumerate training examples, but you must verify the window definition and the direction of prediction.</p></div>
+  <div class="promptbox"><div class="ph"><span>Prompt 1</span><button class="btn ghost" type="button" data-copy="p1">Copy prompt</button></div><pre id="p1">Take the sentence 'Researchers studied viral infection and cardiac inflammation'. Show a Word2Vec context window of size 2 for the target word `cardiac`. List the context words and explain which pairs Skip-Gram would train on. Then show how CBOW would use context to predict the target. Do not claim that these toy pairs are trained embeddings.</pre></div>
+</section>
+
+<!-- 5 -->
+<section class="s" id="s5" data-title="CBOW vs Skip-Gram">
+  <div class="s-head"><span class="n">5</span><h2>CBOW vs Skip-Gram: objectives and trade-offs</h2><p>Same idea, different direction of prediction.</p></div>
+  <div class="tw"><table class="tbl">
+    <thead><tr><th>Dimension</th><th>CBOW</th><th>Skip-Gram</th></tr></thead>
+    <tbody>
+      <tr><th scope="row">Input</th><td>Surrounding context</td><td>Centre/target word</td></tr>
+      <tr><th scope="row">Prediction</th><td>Centre word</td><td>Context words</td></tr>
+      <tr><th scope="row">Typical speed</th><td>Often faster</td><td>Often more updates per centre word</td></tr>
+      <tr><th scope="row">Rare words</th><td>Can be less effective in some settings</td><td>Often useful for learning rare-word contexts</td></tr>
+      <tr><th scope="row">Context handling</th><td>Aggregates context (bag-like)</td><td>Creates target&ndash;context training pairs</td></tr>
+    </tbody></table></div>
+  <div class="prose">
+    <p>The exact performance depends on corpus size, vocabulary, window, frequency distribution and hyperparameters. Avoid saying one is always better.</p>
+    <p><strong>Cost functions.</strong> Training aims to maximize the likelihood of observed context relationships (or, equivalently, minimize a negative log-likelihood loss). The model adjusts input and output embedding weights through gradient updates.</p>
+    <p><strong>Weight update intuition.</strong> If a positive pair is under-scored, gradient updates move parameters to increase its score. Negative or unobserved pairs are pushed toward lower scores when the training objective includes them.</p>
+    <h3 style="font-size:1.3rem;margin:1.4em 0 .5em">Mini numerical walkthrough: one Word2Vec weight update</h3>
+    <p>Here is a deliberately tiny, <strong>one-dimensional</strong> Skip-Gram example. Real Word2Vec uses vectors with many dimensions and updates many parameters. The centre word is <code>virus</code>, the observed context word is <code>infection</code>, and one sampled negative word is <code>banana</code>.</p>
+  </div>
+  <div class="eq" role="math" aria-label="positive score s plus equals v dot u plus; negative score s minus equals v dot u minus"><span><i>s</i><sub>+</sub> = <i>v</i> &middot; <i>u</i><sub>+</sub></span> &emsp; <span><i>s</i><sub>&minus;</sub> = <i>v</i> &middot; <i>u</i><sub>&minus;</sub></span></div>
+  <div class="eq" role="math" aria-label="gradient of L with respect to v equals (1 minus sigma of s plus) times u plus, minus sigma of s minus times u minus"><span class="fr"><span>&part;<i>L</i></span><span>&part;<i>v</i></span></span> = (1 &minus; &sigma;(<i>s</i><sub>+</sub>))&thinsp;<i>u</i><sub>+</sub> &minus; &sigma;(<i>s</i><sub>&minus;</sub>)&thinsp;<i>u</i><sub>&minus;</sub></div>
+  <div class="eq" role="math" aria-label="sigma of x equals 1 over 1 plus e to the minus x"><span class="u">where</span> &sigma;(<i>x</i>) = <span class="fr"><span>1</span><span>1 + <i>e</i><sup>&minus;<i>x</i></sup></span></span></div>
+  <div class="eq" role="math" aria-label="v new equals v old plus eta times the gradient"><i>v</i><sub>new</sub> = <i>v</i><sub>old</sub> + &eta; &times; <span class="fr"><span>&part;<i>L</i></span><span>&part;<i>v</i></span></span></div>
+  <p class="eqs">This is gradient <b>ascent</b> on the log-likelihood. Focus on the direction: the positive pair is encouraged to score higher, while the sampled negative pair is encouraged to score lower. A real training step also updates the output vectors.</p>
+  <div class="lab" id="updLab"></div>
+  <details class="code"><summary>View the code</summary>
+<pre>import math
+
+def sigmoid(x):
+    return 1 / (1 + math.exp(-x))
+
+v_centre = 0.20
+u_positive = 0.50       # infection
+u_negative = -0.40      # banana (sampled negative)
+learning_rate = 0.10
+
+positive_score = v_centre * u_positive
+negative_score = v_centre * u_negative
+
+gradient_v = (
+    (1 - sigmoid(positive_score)) * u_positive
+    - sigmoid(negative_score) * u_negative
+)
+
+new_v_centre = v_centre + learning_rate * gradient_v
+
+print(f"Positive score: {positive_score:.3f}")
+print(f"Negative score: {negative_score:.3f}")
+print(f"Gradient for centre vector: {gradient_v:.4f}")
+print(f"Updated centre vector: {new_v_centre:.4f}")</pre>
+    <div class="res"><b>Output</b>Positive score: 0.100
+Negative score: -0.080
+Gradient for centre vector: 0.4295
+Updated centre vector: 0.2430</div>
+  </details>
+  <div class="call"><strong class="t">Interpretation</strong><p>The centre value changes from 0.20 to the updated value. This is one simplified scalar update, not a complete Word2Vec training implementation. In production training, vectors are multi-dimensional and many positive and negative pairs contribute updates.</p></div>
+
+  <h3 style="max-width:var(--prose);font-size:1.3rem;margin:1.8em 0 .5em">Visual walkthrough: Hierarchical Softmax as a binary-tree path</h3>
+  <div class="prose">
+    <p>Instead of comparing a target against every word in a large vocabulary, Hierarchical Softmax arranges words at the <strong>leaves</strong> of a binary tree. Each internal node makes a binary decision (left or right). The probability of a word is the product of the probabilities along its root-to-leaf path.</p>
+  </div>
+  <figure class="fig"><img src="https://d2beiqkhq929f0.cloudfront.net/public_assets/assets/000/255/357/original/Hierarchical_Softmax_Binary_Tree_Diagram.png?1795610495" alt="Binary tree diagram for Hierarchical Softmax" loading="lazy" onerror="this.closest('figure').remove()"></figure>
+  <div class="lab" id="hsLab"></div>
+</section>
+
+<!-- 6 -->
+<section class="s" id="s6" data-title="Training objectives">
+  <div class="s-head"><span class="n">6</span><h2>Training objectives: full Softmax, negative sampling, hierarchical Softmax</h2><p>Three ways to avoid scoring every word.</p></div>
+  <div class="two3">
+    <div><span class="mark">Baseline</span><h4>Full Softmax</h4><p>For a target word, compute scores for every vocabulary word and normalize them into a probability distribution. Conceptually clear, but expensive when the vocabulary is large because every vocabulary item participates in the normalization.</p></div>
+    <div><span class="mark">Sampled</span><h4>Negative sampling</h4><p>Train on an observed (positive) word/context pair and a small number of sampled negative pairs. Updates become much cheaper in large vocabularies. The number and distribution of negative samples matter.</p></div>
+    <div><span class="mark">Tree</span><h4>Hierarchical Softmax</h4><p>Organize vocabulary words as leaves in a binary tree and predict a word by following a path through it. This can reduce computation compared with full-vocabulary normalization. The tree construction influences the path lengths.</p></div>
+  </div>
+  <div class="lab" id="costLab"></div>
+  <div class="prose">
+    <p><strong>Gensim</strong> is a Python library that provides a practical Word2Vec implementation, with CBOW/Skip-Gram selection, vector size, window, minimum count, negative sampling and hierarchical Softmax options. Detailed weight updates and hierarchical Softmax are further reading beyond this lesson.</p>
+  </div>
+  <div class="quiz" data-quiz="q3"></div>
+</section>
+
+<!-- 7 -->
+<section class="s" id="s7" data-title="Preparing CORD-19">
+  <div class="s-head"><span class="n">7</span><h2>CORD-19 dataset preparation</h2><p>From a raw metadata file to clean token lists.</p></div>
+  <div class="prose">
+    <p>The target application is semantic retrieval over COVID-19 research papers. The notebook downloads a <strong>small sample of real CORD-19 metadata</strong> directly in Colab. It is not the complete collection; the download cell limits the transfer.</p>
+    <p><strong>Fields retained:</strong> <code>paper_id</code>, <code>title</code> and <code>abstract</code>. The paper identifier makes each result traceable, the title helps users scan results, and the abstract provides the text for semantic representation.</p>
+  </div>
+  <figure class="fig"><img src="https://d2beiqkhq929f0.cloudfront.net/public_assets/assets/000/255/114/original/04_semantic_search_pipeline.png?1795547621" alt="Diagram of the semantic search pipeline" loading="lazy" onerror="this.closest('figure').remove()"></figure>
+  <div class="lab" id="prepLab"></div>
+  <details class="code"><summary>View the code: download a small preview</summary>
+<pre># Only a limited byte range is requested; we parse at most 500 records.
+%pip -q install requests pandas
+
+import requests
+import pandas as pd
+from io import BytesIO
+
+CORD19_URL = "https://ai2-semanticscholar-cord-19.s3.us-west-2.amazonaws.com/2022-06-02/metadata.csv"
+response = requests.get(
+    CORD19_URL,
+    headers={"Range": "bytes=0-15000000"},
+    timeout=120
+)
+response.raise_for_status()
+
+print("HTTP status:", response.status_code)
+print("Bytes received:", len(response.content))
+
+if not response.content:
+    raise RuntimeError("The CORD-19 download returned an empty response.")
+if response.status_code == 200 and len(response.content) > 50_000_000:
+    raise RuntimeError("The server returned a large full file. Stopping to avoid an unexpectedly large download.")
+
+cord19_sample = pd.read_csv(
+    BytesIO(response.content),
+    nrows=500,
+    on_bad_lines="skip",
+    low_memory=False
+)</pre>
+    <div class="res"><b>Output printed in the lesson</b>HTTP status: 206
+Bytes received: 15000001</div>
+  </details>
+  <details class="code"><summary>View the code: select and clean the fields</summary>
+<pre># CORD-19 snapshots may expose cord_uid or sha as the record identifier.
+id_col = "cord_uid" if "cord_uid" in cord19_sample.columns else (
+    "sha" if "sha" in cord19_sample.columns else None
+)
+if id_col is None:
+    raise ValueError("No known CORD-19 identifier column found. Available columns: "
+        + ", ".join(cord19_sample.columns.astype(str)))
+
+required = {"title", "abstract"}
+missing = required - set(cord19_sample.columns)
+if missing:
+    raise ValueError(f"Cord-19 metadata is missing columns: {sorted(missing)}")
+
+papers = cord19_sample[[id_col, "title", "abstract"]].copy()
+papers = papers.rename(columns={id_col: "paper_id"})
+papers = papers.dropna(subset=["paper_id", "title", "abstract"]).copy()
+
+for column in ["paper_id", "title", "abstract"]:
+    papers[column] = papers[column].astype(str).str.strip()
+
+papers = papers[
+    (papers["paper_id"] != "") &
+    (papers["title"] != "") &
+    (papers["abstract"] != "")
+].drop_duplicates(subset=["paper_id"]).reset_index(drop=True)
+
+print("Real CORD-19 sample rows:", len(papers))
+print("Identifier column used:", id_col)
+display(papers.head())</pre>
+    <div class="res"><b>Output printed in the lesson</b>Real CORD-19 sample rows: 478
+Identifier column used: cord_uid
+
+   paper_id                                              title  \
+0  ug7v899j  Clinical features of culture-proven Mycoplasma...
+1  02tnwd4m  Nitric oxide: a pro-inflammatory mediator in l...
+2  ejv2xln0    Surfactant protein-D and pulmonary host defense
+3  2b73a28n               Role of endothelin-1 in lung disease
+4  9785vg6d  Gene expression in epithelial cells in respons...
+
+                                            abstract
+0  OBJECTIVE: This retrospective chart review des...
+1  Inflammatory diseases of the respiratory tract...
+2  Surfactant protein-D (SP-D) participates in th...
+3  Endothelin-1 (ET-1) is a 21 amino acid peptide...
+4  Respiratory syncytial virus (RSV) and pneumoni...</div>
+  </details>
+
+  <div class="prose">
+    <h3 style="font-size:1.3rem;margin:1.4em 0 .5em">Tokenization: what survives the filter</h3>
+    <p>The lesson uses spaCy when its small English model is available. The fallback keeps the notebook executable if the model download is unavailable; it uses a simple tokenizer and is not equivalent to full linguistic analysis. A token is kept only if it is alphabetic, has more than two characters, and is not a stop word. Type any text to see what happens to each word.</p>
+  </div>
+  <div class="lab" id="tokLab"></div>
+  <details class="code"><summary>View the code: tokenizer and data-quality checks</summary>
+<pre>%pip -q install spacy
+import spacy
+import re
+
+try:
+    nlp = spacy.load("en_core_web_sm",
+                     disable=["ner", "parser", "tagger", "lemmatizer"])
+    tokenizer = "spaCy en_core_web_sm"
+except OSError:
+    nlp = spacy.blank("en")
+    tokenizer = "spaCy blank English tokenizer"
+
+def tokenize(text):
+    doc = nlp(str(text).lower())
+    tokens = [
+        token.text
+        for token in doc
+        if token.is_alpha
+        and len(token.text) > 2
+        and not token.is_stop
+    ]
+    return tokens
+
+print("Tokenizer initialized:", tokenizer)
+
+# Data quality checks and tokenization for the downloaded CORD-19 sample.
+papers["tokens"] = papers["abstract"].apply(tokenize)
+papers["token_count"] = papers["tokens"].str.len()
+
+print("Tokenizer:", tokenizer)
+print("Rows after cleaning:", len(papers))
+display(papers[["paper_id", "title", "token_count"]].head())
+print("Empty tokenized abstracts:", int((papers["token_count"] == 0).sum()))</pre>
+    <div class="res"><b>Output printed in the lesson</b>Tokenizer initialized: spaCy en_core_web_sm
+Tokenizer: spaCy en_core_web_sm
+Rows after cleaning: 478
+
+   paper_id                                              title  token_count
+0  ug7v899j  Clinical features of culture-proven Mycoplasma...          128
+1  02tnwd4m  Nitric oxide: a pro-inflammatory mediator in l...           72
+2  ejv2xln0    Surfactant protein-D and pulmonary host defense          123
+3  2b73a28n               Role of endothelin-1 in lung disease           35
+4  9785vg6d  Gene expression in epithelial cells in respons...           72
+
+Empty tokenized abstracts: 0</div>
+  </details>
+  <div class="call"><strong class="t">Why keep the paper ID? Why remove duplicates?</strong><p>Retrieval should return a source that can be opened and checked. Duplicate records can distort frequency statistics and make search results look repetitive.</p></div>
+  <div class="call warn"><strong class="t">Language note</strong><p>If the actual CORD-19 snapshot contains language metadata, filter to English using that field. If not, use a language-identification step before training. Do not assume that every record is English.</p></div>
+</section>
+
+<!-- 8 -->
+<section class="s" id="s8" data-title="Training Word2Vec with Gensim">
+  <div class="s-head"><span class="n">8</span><h2>Train Word2Vec with Gensim</h2><p>A small model, to learn the API and the retrieval pipeline.</p></div>
+  <div class="prose">
+    <p>The lesson trains a small model on the cleaned CORD-19 sample. Real research corpora are much larger; the sample only demonstrates the API and the retrieval pipeline.</p>
+  </div>
+  <div class="lab" id="paramLab"></div>
+  <div class="prose">
+    <p>The code includes a SciPy compatibility shim that may help older Gensim releases on newer SciPy versions. If Gensim still cannot import, a transparent co-occurrence-SVD fallback is used for the semantic-search demonstration. It is <strong>not</strong> labelled as Word2Vec.</p>
+  </div>
+  <details class="code"><summary>View the code</summary>
+<pre>%pip -q install gensim
+
+from collections import Counter
+sentences = papers["tokens"].tolist()
+
+word2vec_model = None
+gensim_available = False
+try:
+    import scipy.linalg
+    if not hasattr(scipy.linalg, "triu"):
+        scipy.linalg.triu = np.triu
+    from gensim.models import Word2Vec
+    word2vec_model = Word2Vec(
+        sentences=sentences,
+        vector_size=50,
+        window=3,
+        min_count=1,
+        workers=1,
+        sg=1,
+        negative=5,
+        epochs=80,
+        seed=42
+    )
+    gensim_available = True
+    print("Gensim Word2Vec trained. Vocabulary size:", len(word2vec_model.wv))
+except Exception as exc:
+    print("Gensim Word2Vec could not be initialized:", repr(exc))
+    print("Using co-occurrence + SVD vectors for the retrieval demo. This fallback is not Word2Vec.")
+
+if gensim_available:
+    probe = next((w for w in ["infection", "viral", "patient"] if w in word2vec_model.wv), None)
+    if probe:
+        print("Words similar to", probe, ":", word2vec_model.wv.most_similar(probe, topn=5))</pre>
+    <div class="res"><b>Output printed in the lesson</b>Gensim Word2Vec trained. Vocabulary size: 8865
+Words similar to infection : [('antigenemia', 0.6851402521133423), ('superinfection', 0.6535425782203674), ('virus', 0.651688277721405), ('verified', 0.6436761617660522), ('inability', 0.6352337002754211)]</div>
+  </details>
+  <div class="lab" id="nnLab"></div>
+  <div class="quiz" data-quiz="q4"></div>
+</section>
+
+<!-- 9 -->
+<section class="s" id="s9" data-title="Abstract centroids">
+  <div class="s-head"><span class="n">9</span><h2>Build document vectors: abstract centroids</h2><p>From word vectors to one vector per paper.</p></div>
+  <div class="prose">
+    <p>Word2Vec gives us word vectors, but search ranks <strong>documents</strong>. A simple document representation is the centroid (mean) of the vectors for the words in its abstract.</p>
+  </div>
+  <div class="eq" role="math" aria-label="v doc equals one over absolute T times the sum over w in T of v w"><i>v</i><sub>doc</sub> = <span class="fr"><span>1</span><span>|<i>T</i>|</span></span> &sum;<sub><i>w</i> &isin; <i>T</i></sub> <i>v</i><sub><i>w</i></sub></div>
+  <ul class="tasks" style="max-width:var(--prose);list-style:none;padding-left:0">
+    <li><i>v</i><sub>doc</sub>: the document vector (centroid).</li>
+    <li><i>T</i>: the set of abstract tokens present in the Word2Vec vocabulary.</li>
+    <li>|<i>T</i>|: the number of tokens included in the calculation.</li>
+    <li><i>v</i><sub><i>w</i></sub>: the Word2Vec vector of word <i>w</i>.</li>
+  </ul>
+  <div class="prose">
+    <p>This averages the word vectors in an abstract. It gives equal weight to every included token and ignores word order. More advanced systems can use TF-IDF-weighted averages or contextual document encoders.</p>
+    <p>The lab below uses the five two-dimensional word vectors from Section 3 so that you can see the centroid. They are SVD vectors, not Word2Vec vectors, but the averaging step is the same.</p>
+  </div>
+  <div class="lab" id="ctrLab"></div>
+  <details class="code"><summary>View the code</summary>
+<pre># Build document vectors. If Gensim is unavailable, construct PPMI + SVD word vectors.
+if gensim_available:
+    vocab = list(word2vec_model.wv.index_to_key)
+    vectors = {w: word2vec_model.wv[w] for w in vocab}
+else:
+    ...  # co-occurrence + PPMI + SVD fallback (not Word2Vec)
+
+vector_size = len(next(iter(vectors.values())))
+def document_vector(tokens):
+    rows = [vectors[w] for w in tokens if w in vectors]
+    return np.mean(rows, axis=0) if rows else np.zeros(vector_size)
+
+doc_vectors = np.vstack([document_vector(tokens) for tokens in papers.tokens])
+print("Document vector matrix shape:", doc_vectors.shape)
+print("Each row is one abstract centroid.")</pre>
+    <div class="res"><b>Output printed in the lesson</b>Document vector matrix shape: (478, 50)
+Each row is one abstract centroid.</div>
+  </details>
+  <div class="kpi" aria-label="Document vector matrix shape"><div><b>478 &times; 50</b><small>478 abstracts, one 50-dimensional centroid each</small></div></div>
+</section>
+
+<!-- 10 -->
+<section class="s" id="s10" data-title="Cosine similarity and ranking">
+  <div class="s-head"><span class="n">10</span><h2>Cosine similarity and ranked semantic retrieval</h2><p>Compare the query vector with every document centroid.</p></div>
+  <div class="prose">
+    <p>Cosine similarity measures how similar two vectors are by calculating the cosine of the angle between them. In semantic search, it tells us how closely a query vector matches a document vector.</p>
+  </div>
+  <div class="eq" role="math" aria-label="cosine similarity of q and d equals q dot d divided by norm q times norm d">Cosine&nbsp;Similarity(<i>q</i>, <i>d</i>) = <span class="fr"><span><i>q</i> &middot; <i>d</i></span><span>&Vert;<i>q</i>&Vert; &times; &Vert;<i>d</i>&Vert;</span></span></div>
+  <ul class="tasks" style="max-width:var(--prose);list-style:none;padding-left:0">
+    <li><i>q</i>: the query vector. <i>d</i>: the document vector.</li>
+    <li><i>q</i> &middot; <i>d</i>: the dot product of the query and document vectors.</li>
+    <li>&Vert;<i>q</i>&Vert; and &Vert;<i>d</i>&Vert;: the magnitudes (lengths) of the two vectors.</li>
+  </ul>
+  <div class="lab" id="angLab"></div>
+  <div class="prose">
+    <p>A larger cosine similarity indicates greater directional similarity. However, it is not a probability and does not guarantee that a paper answers the query.</p>
+    <h3 style="font-size:1.3rem;margin:1.4em 0 .5em">The semantic retrieval process</h3>
+  </div>
+  <ol class="flow6" style="max-width:var(--prose)">
+    <li><b>Tokenize the query.</b><span>The same cleaning rule used for the abstracts.</span></li>
+    <li><b>Look up embeddings.</b><span>Retrieve the Word2Vec vector for each available query word.</span></li>
+    <li><b>Average them.</b><span>The mean of those vectors is the query vector.</span></li>
+    <li><b>Compare.</b><span>Cosine similarity between the query vector and each document centroid.</span></li>
+    <li><b>Sort.</b><span>Order the documents by similarity, highest first.</span></li>
+  </ol>
+  <div class="prose">
+    <p>The next lab runs these five steps end to end on four toy papers built from the Section 3 matrix (each paper's words repeat according to its counts). Pick a query and watch the ranking.</p>
+  </div>
+  <div class="lab" id="rankLab"></div>
+  <h3 style="max-width:var(--prose);font-size:1.3rem;margin:1.8em 0 .5em">Semantic search on the CORD-19 sample</h3>
+  <details class="code"><summary>View the code</summary>
+<pre>from sklearn.metrics.pairwise import cosine_similarity
+
+def semantic_search(query, top_k=5):
+    q_tokens = tokenize(query)
+    q_vec = document_vector(q_tokens).reshape(1, -1)
+    if not np.any(q_vec):
+        print("No query terms were found in the trained vocabulary. Try related terms from the corpus.")
+        return pd.DataFrame(columns=["paper_id", "title", "similarity"])
+    scores = cosine_similarity(q_vec, doc_vectors)[0]
+    ranked = papers[["paper_id", "title"]].copy()
+    ranked["similarity"] = scores
+    return ranked.sort_values("similarity", ascending=False).head(top_k).reset_index(drop=True)
+
+query = "heart inflammation after infection"
+results = semantic_search(query, top_k=5)
+print("Query:", query)
+display(results.round({"similarity": 3}))</pre>
+  </details>
+  <div class="lab" id="resLab"></div>
+  <div class="call"><strong class="t">Read the results</strong><p>Look at the titles, not only the score. The lesson suggests trying <em>breathing problems after illness</em> and <em>immune protection after vaccination</em>. A tiny corpus can only retrieve what it contains.</p></div>
+  <h3 style="max-width:var(--prose);font-size:1.3rem;margin:1.6em 0 .5em">Guided practice: change the query</h3>
+  <ol class="tasks">
+    <li>Search <code>cardiac injury following viral illness</code>.</li>
+    <li>Search <code>antiviral therapy and viral replication</code>.</li>
+    <li>Search <code>fatigue and persistent symptoms after infection</code>.</li>
+    <li>Compare the top-ranked papers and explain why the ordering changed.</li>
+  </ol>
+  <div class="quiz" data-quiz="q5"></div>
+  <h3 style="max-width:var(--prose);font-size:1.3rem;margin:1.6em 0 .5em">AI activity: audit the search engine</h3>
+  <div class="promptbox"><div class="ph"><span>Prompt 2</span><button class="btn ghost" type="button" data-copy="p2">Copy prompt</button></div><pre id="p2">Act as a critical evaluator of a semantic search engine for research papers. Given the query `heart inflammation after infection` and these candidate titles: (1) Cardiac effects after viral infection, (2) Antiviral treatment outcomes in respiratory disease, (3) Hospital resource use during outbreaks, explain which results might be relevant and what evidence from an abstract you would need before trusting the ranking. Identify two risks of relying only on cosine similarity.</pre></div>
+  <div class="call warn"><strong class="t">Risks to look for</strong><p>Similar wording does not guarantee the same clinical concept. A centroid loses word order and negation. Small corpora create unstable vectors. A ranking is not evidence appraisal.</p></div>
+</section>
+
+<!-- 11 -->
+<section class="s" id="s11" data-title="Review and next session">
+  <div class="s-head"><span class="n">11</span><h2>Interview checkpoint and wrap-up</h2><p>Five questions to say out loud, then the bridge to RNNs.</p></div>
+  <div class="acc">
+    <details><summary>What is a word embedding?</summary><div class="ans"><p>A learned dense vector representation of a word. Distributional training makes words used in similar contexts tend to have similar vectors.</p></div></details>
+    <details><summary>CBOW vs Skip-Gram?</summary><div class="ans"><p>CBOW predicts a target word from surrounding context. Skip-Gram predicts surrounding context words from a target word.</p></div></details>
+    <details><summary>Why use negative sampling?</summary><div class="ans"><p>It replaces an expensive full-vocabulary Softmax computation with updates on a small set of positive and sampled negative pairs.</p></div></details>
+    <details><summary>How do we create a document vector in this lesson?</summary><div class="ans"><p>Average the vectors of the abstract tokens that are present in the Word2Vec vocabulary (a centroid baseline).</p></div></details>
+    <details><summary>What does cosine similarity tell us?</summary><div class="ans"><p>How aligned two vectors are in direction. It is used to rank candidate documents, not to certify truth.</p></div></details>
+  </div>
+  <h3 style="max-width:var(--prose);font-size:1.3rem;margin:1.6em 0 .5em">What Maya did today</h3>
+  <p style="max-width:var(--prose)">Today Maya moved from discovering topics to retrieving semantically related research papers.</p>
+  <ol class="can">
+    <li>Sparse counts and one-hot representations identify words but do not directly encode semantic closeness.</li>
+    <li>SVD creates reduced representations from word&ndash;document or word&ndash;word co-occurrence matrices.</li>
+    <li>Word2Vec learns vectors from context prediction using CBOW or Skip-Gram. Training can use full Softmax, negative sampling or hierarchical Softmax.</li>
+    <li>She prepared paper metadata and abstracts, trained word vectors, averaged token vectors into document centroids, and ranked papers using cosine similarity.</li>
+  </ol>
+  <div class="next">
+    <h3>Next: memory for machines, recurrent neural networks for text classification</h3>
+    <p>Word embeddings give each word a vector, but a simple average loses word order. The next session asks how a model can process a sequence one step at a time and carry information forward. We will use RNNs to classify BBC news headlines.</p>
+    <div class="tiles"><span class="tile">Word order</span><span class="tile">Sequences</span><span class="tile">RNNs</span><span class="tile">BBC headlines</span></div>
+  </div>
+</section>
+
+</main>
+</div>
+
+<footer class="site"><div class="in"><b>Natural Language Processing 5 post read</b><span>Meaning in numbers: word embeddings, Word2Vec and semantic search</span></div></footer>
+
+<script>
+window.__DATA__={"words":["virus","viral","heart","cardiac","study"],"cols":["paper_1","paper_2","paper_3","paper_4"],"M":[[2,0,1,0],[1,0,2,0],[0,2,0,1],[0,1,0,2],[1,1,0,0]],"X":[[1.549853,1.5],[1.42767,1.5],[1.549853,-1.5],[1.42767,-1.5],[1.114691,0.0]],"S":[3.181683,3.0,1.369998,1.0],"ev":[0.010573,0.75],"stop":["'d","'ll","'m","'re","'s","'ve","a","about","above","across","after","afterwards","again","against","all","almost","alone","along","already","also","although","always","am","among","amongst","amount","an","and","another","any","anyhow","anyone","anything","anyway","anywhere","are","around","as","at","back","be","became","because","become","becomes","becoming","been","before","beforehand","behind","being","below","beside","besides","between","beyond","both","bottom","but","by","ca","call","can","cannot","could","did","do","does","doing","done","down","due","during","each","eight","either","eleven","else","elsewhere","empty","enough","even","ever","every","everyone","everything","everywhere","except","few","fifteen","fifty","first","five","for","former","formerly","forty","four","from","front","full","further","get","give","go","had","has","have","he","hence","her","here","hereafter","hereby","herein","hereupon","hers","herself","him","himself","his","how","however","hundred","i","if","in","indeed","into","is","it","its","itself","just","keep","last","latter","latterly","least","less","made","make","many","may","me","meanwhile","might","mine","more","moreover","most","mostly","move","much","must","my","myself","n't","name","namely","neither","never","nevertheless","next","nine","no","nobody","none","noone","nor","not","nothing","now","nowhere","n‘t","n’t","of","off","often","on","once","one","only","onto","or","other","others","otherwise","our","ours","ourselves","out","over","own","part","per","perhaps","please","put","quite","rather","re","really","regarding","same","say","see","seem","seemed","seeming","seems","serious","several","she","should","show","side","since","six","sixty","so","some","somehow","someone","something","sometime","sometimes","somewhere","still","such","take","ten","than","that","the","their","them","themselves","then","thence","there","thereafter","thereby","therefore","therein","thereupon","these","they","third","this","those","though","three","through","throughout","thru","thus","to","together","too","top","toward","towards","twelve","twenty","two","under","unless","until","up","upon","us","used","using","various","very","via","was","we","well","were","what","whatever","when","whence","whenever","where","whereafter","whereas","whereby","wherein","whereupon","wherever","whether","which","while","whither","who","whoever","whole","whom","whose","why","will","with","within","without","would","yet","you","your","yours","yourself","yourselves","‘d","‘ll","‘m","‘re","‘s","‘ve","’d","’ll","’m","’re","’s","’ve"]};
+</script>
+<script>
+(function(){
+"use strict";
+const $=(s,r=document)=>r.querySelector(s), $$=(s,r=document)=>Array.from(r.querySelectorAll(s));
+function el(tag,attrs,...kids){
+  const n=document.createElement(tag);
+  if(attrs)for(const k in attrs){
+    const v=attrs[k]; if(v==null||v===false)continue;
+    if(k==="class")n.className=v; else if(k==="html")n.innerHTML=v;
+    else if(k.startsWith("on"))n.addEventListener(k.slice(2),v);
+    else if(k==="style")n.style.cssText=v; else n.setAttribute(k,v===true?"":v);
+  }
+  kids.flat().forEach(c=>{if(c==null||c===false)return;n.append(c.nodeType?c:document.createTextNode(c))});
+  return n;
+}
+const SVGNS="http://www.w3.org/2000/svg";
+function sv(tag,attrs,...kids){const n=document.createElementNS(SVGNS,tag);if(attrs)for(const k in attrs)if(attrs[k]!=null)n.setAttribute(k,attrs[k]);kids.flat().forEach(c=>{if(c!=null)n.append(c.nodeType?c:document.createTextNode(c))});return n}
+const MINUS="−";
+function fmt(n,d){let s=n.toFixed(d);if(/^-0(\.0*)?$/.test(s))s=s.slice(1);return s.replace("-",MINUS)}
+const D=window.__DATA__;
+const W=D.words, VEC=Object.create(null);
+W.forEach((w,i)=>VEC[w]=D.X[i]);
+const STOP=new Set(D.stop);
+const dot=(a,b)=>a.reduce((s,x,i)=>s+x*b[i],0), norm=a=>Math.sqrt(dot(a,a));
+const cosv=(a,b)=>{const n=norm(a)*norm(b);return n?dot(a,b)/n:0};
+function mean(rows){return rows[0].map((_,j)=>rows.reduce((s,r)=>s+r[j],0)/rows.length)}
+
+/* ---------- shared helpers ---------- */
+function labShell(host,title,sub){
+  host.append(el("header",null,el("b",null,title),el("span",null,sub)));
+  const body=el("div",{class:"body"});host.append(body);return body;
+}
+function chipsRow(list,onPick,label){
+  const w=el("div",{class:"chips",role:"group","aria-label":label||"Examples"});
+  list.forEach(([name,val],i)=>{const b=el("button",{type:"button",class:"chip","aria-pressed":"false"},name);b.onclick=()=>{$$(".chip",w).forEach(x=>x.setAttribute("aria-pressed",x===b));onPick(val)};w.append(b)});
+  return w;
+}
+function seg(items,cur,onPick,label){
+  const w=el("div",{class:"seg",role:"group","aria-label":label});
+  items.forEach(([k,t])=>{const b=el("button",{type:"button","aria-pressed":k===cur?"true":"false"},t);b.onclick=()=>{$$("button",w).forEach(x=>x.setAttribute("aria-pressed",x===b));onPick(k)};w.append(b)});
+  return w;
+}
+function slider(id,label,min,max,step,val,onInput,show){
+  const out=el("output",{for:id},show?show(val):String(val));
+  const inp=el("input",{type:"range",id,min,max,step,value:val});
+  inp.addEventListener("input",()=>{const v=parseFloat(inp.value);out.textContent=show?show(v):String(v);onInput(v)});
+  return {row:el("div",{class:"sl"},el("label",{for:id},label),inp,out),inp,out};
+}
+function makePlot(o){
+  const {w=460,h=340,l=48,r=20,t=16,b=44}=o;
+  const X=x=>l+(x-o.xr[0])/(o.xr[1]-o.xr[0])*(w-l-r), Y=y=>h-b-(y-o.yr[0])/(o.yr[1]-o.yr[0])*(h-t-b);
+  const svg=sv("svg",{viewBox:`0 0 ${w} ${h}`,class:"plot",role:"img","aria-label":o.label});
+  o.xt.forEach(v=>{svg.append(sv("line",{x1:X(v),x2:X(v),y1:t,y2:h-b,class:"gr"}),sv("text",{x:X(v),y:h-b+16,"text-anchor":"middle"},String(v).replace("-",MINUS)))});
+  o.yt.forEach(v=>{svg.append(sv("line",{x1:l,x2:w-r,y1:Y(v),y2:Y(v),class:"gr"}),sv("text",{x:l-8,y:Y(v)+4,"text-anchor":"end"},String(v).replace("-",MINUS)))});
+  if(o.xr[0]<=0&&o.xr[1]>=0)svg.append(sv("line",{x1:X(0),x2:X(0),y1:t,y2:h-b,class:"ax"}));
+  if(o.yr[0]<=0&&o.yr[1]>=0)svg.append(sv("line",{x1:l,x2:w-r,y1:Y(0),y2:Y(0),class:"ax"}));
+  svg.append(sv("text",{x:(l+w-r)/2,y:h-8,"text-anchor":"middle"},o.xl),sv("text",{x:14,y:(t+h-b)/2,"text-anchor":"middle",transform:`rotate(-90 14 ${(t+h-b)/2})`},o.yl));
+  return {svg,X,Y};
+}
+
+/* ---------- tokenizer: same rule as the lesson (alphabetic, > 2 characters, not a stop word) ---------- */
+function pieces(text){
+  const out=[];
+  text.toLowerCase().split(/\s+/).forEach(raw=>{
+    let w=raw.replace(/^[^\p{L}\p{N}]+|[^\p{L}\p{N}]+$/gu,"");
+    if(!w)return;
+    w=w.replace(/(\p{L})n['’]t$/u,"$1");
+    w.split(/(?<=\p{L})[-'’\/](?=\p{L})/u).forEach(p=>{if(p)out.push(p)});
+  });
+  return out;
+}
+function judge(p){
+  if(!/^\p{L}+$/u.test(p))return {keep:false,why:"not alphabetic"};
+  if(p.length<=2)return {keep:false,why:"2 characters or fewer"};
+  if(STOP.has(p))return {keep:false,why:"stop word"};
+  return {keep:true,why:"kept"};
+}
+function tokenize(text){return pieces(text).filter(p=>judge(p).keep)}
+window.__tok=tokenize;
+
+/* ---------- nav + scrollspy ---------- */
+const secs=$$("section.s[data-title]");
+secs.forEach(s=>{
+  $("#railList").append(el("li",null,el("a",{href:"#"+s.id,"data-t":s.id},s.dataset.title)));
+  $("#mtocList").append(el("li",null,el("a",{href:"#"+s.id,onclick:()=>{$(".mtoc details").open=false}},s.dataset.title)));
+});
+const links=$$("#railList a");
+function spy(){
+  let cur=null;const y=window.scrollY+window.innerHeight*0.3;
+  secs.forEach(s=>{if(s.offsetTop<=y)cur=s.id});
+  links.forEach(a=>a.getAttribute("data-t")===cur?a.setAttribute("aria-current","true"):a.removeAttribute("aria-current"));
+  const m=$("main"),h=m.offsetHeight-window.innerHeight;
+  $("#progBar").style.width=Math.max(0,Math.min(100,(window.scrollY-m.offsetTop)/Math.max(1,h)*100))+"%";
+}
+window.addEventListener("scroll",spy,{passive:true});window.addEventListener("resize",spy);spy();
+
+/* ---------- hero: keyword overlap ---------- */
+(function(){
+  const host=$("#heroLab");
+  const q=el("input",{type:"text",id:"hq",value:"heart inflammation after infection","aria-label":"Search query"});
+  const a=el("input",{type:"text",id:"ha",value:"cardiac injury following viral illness","aria-label":"Abstract wording"});
+  const out=el("div");
+  const row=(lbl,input)=>el("div",null,el("label",{for:input.id,style:"display:block;font:600 .85rem var(--sans);color:var(--sage);margin-bottom:5px"},lbl),input);
+  host.append(el("div",{class:"hero-grid"},row("Search query",q),row("Abstract wording",a)),out);
+  function tiles(tok,shared){return el("div",{class:"tiles",style:"display:flex;flex-wrap:wrap;gap:8px;margin-top:8px"},tok.length?tok.map(t=>el("span",{class:"tile"+(shared.has(t)?" changed":"")},(shared.has(t)?"✓ ":"")+t)):el("span",{style:"font:.9rem var(--sans);color:var(--sage)"},"(no content words)"))}
+  function draw(){
+    const tq=tokenize(q.value),ta=tokenize(a.value),sa=new Set(ta),sq=new Set(tq);
+    const shared=new Set(tq.filter(t=>sa.has(t)));
+    out.replaceChildren(
+      el("p",{class:"hlab",style:"margin:18px 0 0;font:700 .9rem var(--sans);color:var(--sage)"},"Query words left after removing stop words"),tiles(tq,shared),
+      el("p",{class:"hlab",style:"margin:14px 0 0;font:700 .9rem var(--sans);color:var(--sage)"},"Abstract words left after removing stop words"),tiles(ta,shared),
+      el("p",{style:"margin:18px 0 0;font:1.05rem var(--serif);color:#fff",role:"status"},
+        el("b",{style:"font-size:1.5rem"},String(shared.size)),shared.size===0?" shared words. An exact-match search sees nothing in common, yet a reader sees the same medical idea. Embeddings are how a machine can see it too.":shared.size===1?" shared word. Exact matching can only use words that appear on both sides.":" shared words. Exact matching can only use words that appear on both sides."));
+  }
+  q.addEventListener("input",draw);a.addEventListener("input",draw);draw();
+})();
+
+/* ---------- section 2: one-hot vs dense ---------- */
+(function(){
+  const host=$("#oneHotLab");const b=labShell(host,"Identity or similarity?","Compare two words under both representations");
+  const sel=id=>el("select",{id,"aria-label":id==="oa"?"First word":"Second word"},W.map(w=>el("option",{value:w},w)));
+  const sa=sel("oa"),sb=sel("ob");sb.value="viral";
+  const out=el("div",{class:"dir2"});
+  b.append(el("div",{class:"chips"},el("label",{for:"oa",style:"font:600 .9rem var(--sans)"},"Word A"),sa,el("label",{for:"ob",style:"font:600 .9rem var(--sans)"},"Word B"),sb),out,
+    el("p",{class:"mini"},"The dense vectors here are the two-dimensional SVD vectors built in Section 3 from a tiny illustrative matrix. They are not Word2Vec vectors."));
+  function oh(w){return W.map(x=>x===w?1:0)}
+  function draw(){
+    const A=sa.value,B=sb.value,o1=oh(A),o2=oh(B),d1=VEC[A],d2=VEC[B];
+    const vtxt=v=>"["+v.map(x=>Number.isInteger(x)?x:fmt(x,3)).join(", ")+"]";
+    out.replaceChildren(
+      el("div",null,el("h4",null,"Discrete: one-hot"),el("p",{class:"mini",style:"margin:0 0 4px"},"Positions: "+W.join(", ")),el("p",{style:"margin:0;font:.9rem var(--mono)"},A+" = "+vtxt(o1)),el("p",{style:"margin:0 0 6px;font:.9rem var(--mono)"},B+" = "+vtxt(o2)),el("p",{style:"margin:0;font:1rem var(--sans)"},"Cosine similarity: ",el("b",null,fmt(cosv(o1,o2),3)),A===B?" (the same word)":" (different words are always unrelated)")),
+      el("div",null,el("h4",null,"Continuous: dense (2-D)"),el("p",{class:"mini",style:"margin:0 0 4px"},"Dimensions: dim_1, dim_2"),el("p",{style:"margin:0;font:.9rem var(--mono)"},A+" = "+vtxt(d1)),el("p",{style:"margin:0 0 6px;font:.9rem var(--mono)"},B+" = "+vtxt(d2)),el("p",{style:"margin:0;font:1rem var(--sans)"},"Cosine similarity: ",el("b",null,fmt(cosv(d1,d2),3)))));
+  }
+  sa.onchange=sb.onchange=draw;draw();
+})();
+
+/* ---------- section 3: SVD lab ---------- */
+(function(){
+  const host=$("#svdLab");const b=labShell(host,"A tiny word–document matrix","Counts in, two dimensions out");
+  let sel="virus",flip=false;
+  const left=el("div"),right=el("div"),simHost=el("div");
+  b.append(el("div",{class:"split"},left,right),simHost);
+  const ctl=seg([["a","dim_2 as in this run"],["b","dim_2 as printed in the lesson"]],"a",k=>{flip=k==="b";draw()},"Sign convention for dim_2");
+  function coords(w){const v=VEC[w];return [v[0],flip?-v[1]:v[1]]}
+  function draw(){
+    const mx=el("table",{class:"mx"},el("thead",null,el("tr",null,el("th",{scope:"col"},"word"),D.cols.map(c=>el("th",{scope:"col"},c.replace("_"," "))),el("th",{scope:"col"},"dim_1"),el("th",{scope:"col"},"dim_2"))));
+    const tb=el("tbody");
+    W.forEach((w,i)=>{
+      const c=coords(w);
+      tb.append(el("tr",null,el("th",{scope:"row"},el("button",{type:"button",class:"chip","aria-pressed":w===sel?"true":"false",onclick:()=>{sel=w;draw()}},w)),
+        D.M[i].map(n=>el("td",{class:"h"+Math.min(n,2)+(w===sel?" sel":"")},String(n))),
+        el("td",{class:"v"},fmt(c[0],3)),el("td",{class:"v"},fmt(c[1],3))));
+    });
+    mx.append(tb);
+    left.replaceChildren(el("div",{class:"tw",style:"margin:0"},mx),el("div",{style:"margin-top:12px"},ctl),
+      el("p",{class:"mini"},"The sign of an SVD component is arbitrary, so the same geometry can be printed with dim_2 flipped. Distances and cosines do not change."),
+      el("div",{class:"kpi"},el("div",null,el("b",null,D.S.map(x=>fmt(x,3)).join(", ")),el("small",null,"singular values of the full matrix")),el("div",null,el("b",null,D.ev.map(x=>fmt(x,3)).join(", ")),el("small",null,"explained variance ratio reported by TruncatedSVD (2 components)"))));
+    const P=makePlot({w:440,h:330,xr:[0.9,1.7],yr:[-2,2],xt:[1,1.2,1.4,1.6],yt:[-2,-1,0,1,2],xl:"dim_1 (axis starts at 0.9)",yl:"dim_2",label:"Scatter of the five words in the two reduced dimensions. Virus and viral sit close together, heart and cardiac sit close together, and the two pairs are separated along dim_2."});
+    W.forEach(w=>{
+      const c=coords(w),x=P.X(c[0]),y=P.Y(c[1]);
+      const left_=w==="viral"||w==="cardiac";
+      const g=sv("g",{class:"pt",tabindex:0,role:"button","aria-label":`${w}: dim_1 ${fmt(c[0],3)}, dim_2 ${fmt(c[1],3)}`,"aria-pressed":w===sel?"true":"false"});
+      g.append(sv("circle",{class:"ring",cx:x,cy:y,r:14}),
+        w===sel?sv("circle",{cx:x,cy:y,r:11,fill:"none",stroke:"#5C0E15","stroke-width":2.5}):null,
+        sv("circle",{cx:x,cy:y,r:7,fill:/^(virus|viral)$/.test(w)?"#A3161F":/^(heart|cardiac)$/.test(w)?"#2F343B":"#8A9099",stroke:"#1B1E23","stroke-width":1.2}),
+        sv("text",{x:x+(left_?-13:13),y:y+4,"text-anchor":left_?"end":"start",class:"lbl"},w));
+      g.onclick=()=>{sel=w;draw()};g.onkeydown=e=>{if(e.key==="Enter"||e.key===" "){e.preventDefault();sel=w;draw();$$(".pt",P.svg)[W.indexOf(w)]&&$$(".pt",host)[W.indexOf(w)].focus()}};
+      P.svg.append(g);
+    });
+    right.replaceChildren(P.svg,el("div",{class:"legend2"},el("span",null,"● red: virus, viral"),el("span",null,"● graphite: heart, cardiac"),el("span",null,"● grey: study")));
+    // similarity table
+    const sim=el("table",{class:"mx sim"},el("thead",null,el("tr",null,el("th",null,""),W.map(w=>el("th",{scope:"col"},w)))));
+    const sb=el("tbody");
+    W.forEach(a=>sb.append(el("tr",null,el("th",{scope:"row"},a),W.map(c=>{const v=cosv(coords(a),coords(c));return el("td",{class:a===c?"self":v>0.9?"hi":v>0.5?"mid":""},fmt(v,2))}))));
+    sim.append(sb);
+    simHost.replaceChildren(el("h4",{style:"font:700 1rem var(--sans);margin:20px 0 6px;color:var(--deep)"},"Cosine similarity between the reduced word vectors"),el("div",{class:"tw",style:"margin:0"},sim),
+      el("p",{class:"mini"},"Dark cells are above 0.90. Compare with the one-hot case in Section 2, where every pair of different words scores 0. High similarity here reflects shared co-occurrence patterns in a five-word toy matrix, not proof of synonymy."));
+  }
+  draw();
+})();
+
+/* ---------- section 4: context window ---------- */
+(function(){
+  const host=$("#winLab");const b=labShell(host,"Context-window designer","Pick a centre word and a window size");
+  const inp=el("input",{type:"text",id:"wtext",value:"the patient received antiviral treatment","aria-label":"Sentence"});
+  let win=2,cen=3;
+  const out=el("div");
+  b.append(el("label",{class:"f",for:"wtext"},"Sentence"),inp,
+    chipsRow([["the patient received antiviral treatment","the patient received antiviral treatment"],["Researchers studied viral infection and cardiac inflammation","Researchers studied viral infection and cardiac inflammation"]],t=>{inp.value=t;const k=toks();cen=t.startsWith("the")?3:5;cen=Math.min(cen,k.length-1);draw()},"Example sentences"),
+    el("div",{style:"margin:12px 0"},seg([[1,"Window 1"],[2,"Window 2"],[3,"Window 3"]],2,k=>{win=k;draw()},"Window size")),out);
+  const toks=()=>(inp.value.toLowerCase().match(/[\p{L}\p{N}][\p{L}\p{N}'-]*/gu)||[]);
+  const ctxOf=(i,n)=>{const r=[];for(let j=Math.max(0,i-win);j<=Math.min(n-1,i+win);j++)if(j!==i)r.push(j);return r};
+  function draw(){
+    const t=toks();if(!t.length){out.replaceChildren(el("p",{class:"hint"},"Type a sentence to begin."));return}
+    if(cen>=t.length)cen=t.length-1;
+    const ctx=ctxOf(cen,t.length);
+    const wrap=el("div",{class:"win",role:"group","aria-label":"Choose the centre word"});
+    t.forEach((w,i)=>wrap.append(el("button",{type:"button",class:"tile"+(i===cen?" cen":ctx.includes(i)?" ctx":" out"),"aria-pressed":i===cen?"true":"false",title:i===cen?"centre word":ctx.includes(i)?"context word":"outside the window",onclick:()=>{cen=i;draw()}},(i===cen?"◆ ":ctx.includes(i)?"● ":"")+w)));
+    const total=k=>{const old=win;win=k;let s=0;for(let i=0;i<t.length;i++)s+=ctxOf(i,t.length).length;win=old;return s};
+    out.replaceChildren(wrap,
+      el("p",{class:"hint",style:"margin:0 0 8px"},"◆ centre word, ● context word, faded: outside the window. Click a word to make it the centre."),
+      el("div",{class:"dir2"},
+        el("div",null,el("h4",null,"Skip-Gram: centre → each context word"),el("div",{class:"pairs"},ctx.length?ctx.map(j=>el("span",{class:"pr"},t[cen]+" ",el("i",null,"→")," "+t[j])):el("span",{class:"hint"},"No context words."))),
+        el("div",null,el("h4",null,"CBOW: context → centre"),el("div",{class:"pairs"},ctx.length?el("span",{class:"pr"},"["+ctx.map(j=>t[j]).join(", ")+"] ",el("i",null,"→")," "+t[cen]):el("span",{class:"hint"},"No context words.")))),
+      el("div",{class:"kpi"},el("div",null,el("b",null,String(ctx.length)),el("small",null,"context words for this centre")),
+        el("div",null,el("b",null,[1,2,3].map(k=>total(k)).join(" / ")),el("small",null,"Skip-Gram pairs in the whole sentence at window 1 / 2 / 3"))),
+      el("p",{class:"mini"},"Windows are cut off at the sentence edges. These are toy training examples, not trained embeddings."));
+  }
+  inp.addEventListener("input",draw);draw();
+})();
+
+/* ---------- section 5: one update step ---------- */
+(function(){
+  const host=$("#updLab");const b=labShell(host,"One Skip-Gram update, in one dimension","Change the numbers and watch the step");
+  const st={v:.2,up:.5,un:-.4,lr:.1};
+  const calc=el("div",{class:"calc",role:"status"}),shift=el("div",{class:"shift"});
+  const sig=x=>1/(1+Math.exp(-x));
+  const S=[["v","Centre vector v (virus)",-1,1,.01,v=>fmt(v,2)],["up","Positive output u₊ (infection)",-1,1,.01,v=>fmt(v,2)],["un","Negative output u₋ (banana)",-1,1,.01,v=>fmt(v,2)],["lr","Learning rate η",.01,1,.01,v=>fmt(v,2)]];
+  S.forEach(([k,l,mn,mx,sp,sh])=>{const s=slider("u_"+k,l,mn,mx,sp,st[k],v=>{st[k]=v;draw()},sh);b.append(s.row)});
+  const reset=el("button",{type:"button",class:"btn ghost",onclick:()=>{Object.assign(st,{v:.2,up:.5,un:-.4,lr:.1});$$("input[type=range]",b).forEach((i,n)=>{i.value=st[S[n][0]];i.dispatchEvent(new Event("input"))})}},"Reset to the lesson's values");
+  b.append(el("div",{style:"margin:6px 0"},reset),calc,shift);
+  function draw(){
+    const sp=st.v*st.up,sn=st.v*st.un,g=(1-sig(sp))*st.up-sig(sn)*st.un,nv=st.v+st.lr*g,sp2=nv*st.up,sn2=nv*st.un;
+    const r=(a,c,cls)=>el("div",{class:cls||""},el("span",null,a),el("b",null,c));
+    calc.replaceChildren(r("Positive score s₊ = v · u₊",fmt(sp,3)),r("Negative score s₋ = v · u₋",fmt(sn,3)),
+      r("σ(s₊) and σ(s₋)",fmt(sig(sp),4)+" and "+fmt(sig(sn),4)),
+      r("Gradient = (1 − σ(s₊))·u₊ − σ(s₋)·u₋",fmt(g,4)),
+      r("Updated v = v + η × gradient",fmt(nv,4),"res2"));
+    const arrow=(a,c)=>c>a+1e-9?"▲ rises":c<a-1e-9?"▼ falls":"▬ unchanged";
+    shift.replaceChildren(el("span",null,"Positive score: ",el("b",null,fmt(sp,3)+" → "+fmt(sp2,3)),"  "+arrow(sp,sp2)),el("span",null,"Negative score: ",el("b",null,fmt(sn,3)+" → "+fmt(sn2,3)),"  "+arrow(sn,sn2)));
+  }
+  draw();
+})();
+
+/* ---------- section 5: hierarchical softmax ---------- */
+(function(){
+  const host=$("#hsLab");const b=labShell(host,"Hierarchical Softmax","A word's probability is the product along its path");
+  const st={p1:.7,p2:.8};
+  const svgHost=el("div"),res=el("div",{class:"kpi",role:"status"});
+  const s1=slider("hs1","P(right at ROOT)",.05,.95,.01,st.p1,v=>{st.p1=v;draw()},v=>fmt(v,2));
+  const s2=slider("hs2","P(right at NODE B)",.05,.95,.01,st.p2,v=>{st.p2=v;draw()},v=>fmt(v,2));
+  const vin=el("input",{type:"number",id:"vsz",min:2,step:1,value:1024,style:"width:120px;padding:6px 8px;border:1.5px solid var(--forest);border-radius:6px;font:1rem var(--mono)","aria-label":"Vocabulary size"});
+  const dep=el("div",{class:"kpi",role:"status"});
+  b.append(el("p",{class:"mini",style:"margin-top:0"},"Illustrative balanced tree. Only the word infection is named in the lesson; the other leaves stand for other vocabulary words."),svgHost,s1.row,s2.row,res,
+    el("h4",{style:"font:700 1rem var(--sans);margin:22px 0 6px;color:var(--deep)"},"How deep does the tree get?"),
+    el("div",{class:"chips"},el("label",{for:"vsz",style:"font:600 .9rem var(--sans)"},"Vocabulary size |V|"),vin,chipsRow([["1,024",1024],["2,048",2048],["8,865 (Section 8)",8865]],v=>{vin.value=v;drawDep()},"Vocabulary presets")),dep);
+  function tree(){
+    const s=sv("svg",{viewBox:"0 0 560 310",class:"tree",role:"img","aria-label":"Balanced binary tree with a root, two internal nodes and four leaves. The word infection is the right-most leaf, reached by going right at the root and right again at node B."});
+    const N={root:[280,36],A:[140,130],B:[420,130]},L=[[70,250],[210,250],[350,250],[490,250]];
+    const edge=(a,c,hit)=>sv("line",{x1:a[0],y1:a[1],x2:c[0],y2:c[1],class:hit?"path":"edge"});
+    s.append(edge(N.root,N.A),edge(N.root,N.B,true),edge(N.A,L[0]),edge(N.A,L[1]),edge(N.B,L[2]),edge(N.B,L[3],true));
+    const nd=(p,t,hit)=>sv("g",null,sv("circle",{cx:p[0],cy:p[1],r:24,class:"nd",style:hit?"stroke:#A3161F;stroke-width:3":""}),sv("text",{x:p[0],y:p[1]+4,"text-anchor":"middle",style:"font-size:11px;font-weight:700"},t));
+    s.append(nd(N.root,"ROOT",true),nd(N.A,"NODE A"),nd(N.B,"NODE B",true));
+    L.forEach((p,i)=>{const hit=i===3;s.append(sv("g",{class:hit?"hit":""},sv("rect",{x:p[0]-48,y:p[1]-18,width:96,height:36,rx:6,class:"lf"}),sv("text",{x:p[0],y:p[1]+5,"text-anchor":"middle"},hit?"infection":"other word")))});
+    const lab=(x,y,t,hit,an)=>sv("text",{x,y,"text-anchor":an||"middle",class:hit?"pl":"",style:hit?"":"font-size:12px;fill:#484E57"},t);
+    s.append(lab(190,70,"left"),lab(372,64,"right "+fmt(st.p1,2),true,"start"),lab(95,190,"left"),lab(190,190,"right"),lab(375,190,"left"),lab(470,188,"right "+fmt(st.p2,2),true,"start"));
+    return s;
+  }
+  function draw(){
+    svgHost.replaceChildren(tree());
+    res.replaceChildren(el("div",null,el("b",null,fmt(st.p1,2)+" × "+fmt(st.p2,2)+" = "+fmt(st.p1*st.p2,3)),el("small",null,"P(infection | context) = P(right at ROOT) × P(right at NODE B)")));
+    drawDep();
+  }
+  function drawDep(){
+    const V=Math.max(2,parseInt(vin.value)||2),l=Math.log2(V);
+    dep.replaceChildren(el("div",null,el("b",null,fmt(l,2)),el("small",null,"log₂|V|, roughly the number of binary decisions")),el("div",null,el("b",null,String(Math.ceil(l))),el("small",null,"levels in a balanced tree (⌈log₂|V|⌉)")),el("div",null,el("b",null,V.toLocaleString("en-US")),el("small",null,"scores in a full-vocabulary Softmax")),
+      el("div",{style:"flex-basis:100%"},el("small",null,"Doubling the vocabulary adds about one decision: log₂(1024) = 10 and log₂(2048) = 11. Actual tree shape and path lengths depend on how the tree is built; frequent words may be assigned shorter paths.")));
+  }
+  draw();
+})();
+
+/* ---------- section 6: cost lab ---------- */
+(function(){
+  const host=$("#costLab");const b=labShell(host,"How many scores per training example?","Conceptual count, not measured time");
+  const st={lv:4,k:5};
+  const out=el("div",{class:"scale",role:"status"}),note=el("p",{class:"mini"});
+  const s1=slider("cv","Vocabulary size |V|",3,6,.01,st.lv,v=>{st.lv=v;draw()},v=>Math.round(Math.pow(10,v)).toLocaleString("en-US"));
+  const s2=slider("ck","Negative samples k",1,20,1,st.k,v=>{st.k=v;draw()});
+  b.append(s1.row,s2.row,chipsRow([["8,865 (Section 8)",Math.log10(8865)]],v=>{st.lv=v;s1.inp.value=v;s1.out.textContent=Math.round(Math.pow(10,v)).toLocaleString("en-US");draw()},"Vocabulary preset"),out,note);
+  function draw(){
+    const V=Math.round(Math.pow(10,st.lv)),vals=[["Full Softmax",V,"every vocabulary word is scored"],["Negative sampling",1+st.k,"1 positive pair + k sampled negatives"],["Hierarchical Softmax",Math.log2(V),"about log₂|V| binary decisions (balanced tree)"]];
+    const mx=Math.log10(V)+.3,pos=v=>Math.max(1,Math.log10(Math.max(v,1.0001))/mx*100);
+    out.replaceChildren(...vals.map(([n,v,t])=>el("div",{class:"r"},el("b",null,n,el("br"),el("small",{style:"font-weight:400;color:var(--ink-2)"},t)),el("div",{class:"tr",role:"img","aria-label":n+": "+fmt(v,v<100?1:0)},el("i",{style:`width:${pos(v)}%`})),el("span",{class:"n"},Number.isInteger(v)?v.toLocaleString("en-US"):fmt(v,1)))));
+    note.textContent="Bar lengths use a log scale so that all three stay visible. The lesson's model uses negative=5.";
+  }
+  draw();
+})();
+
+/* ---------- section 7: tokenizer lab ---------- */
+(function(){
+  const host=$("#tokLab");const b=labShell(host,"What survives the lesson's token filter?","Alphabetic, longer than 2 characters, not a stop word");
+  const ta=el("textarea",{id:"ttext",rows:3,"aria-label":"Text to tokenize"},"Respiratory syncytial virus (RSV) and pneumonia in 2009: a 21 amino acid peptide");
+  const out=el("div");
+  b.append(el("label",{class:"f",for:"ttext"},"Text"),ta,chipsRow([["Query","heart inflammation after infection"],["Abstract wording","cardiac injury following viral illness"],["Hyphens and digits","SARS-CoV-2 infection and IL-6 levels in H1N1 patients"],["Hyphenated words","Nitric oxide: a pro-inflammatory mediator in lung disease"]],t=>{ta.value=t;draw()},"Examples"),out);
+  function draw(){
+    const ps=pieces(ta.value),js=ps.map(judge),kept=ps.filter((_,i)=>js[i].keep);
+    out.replaceChildren(
+      el("div",{class:"win",style:"margin-top:14px"},ps.map((p,i)=>el("span",{class:"tile "+(js[i].keep?"keep":"gone"),title:js[i].why},(js[i].keep?"✓ ":"✕ ")+p,el("small",{style:"display:block;font:.7rem var(--sans);text-decoration:none;opacity:.85"},js[i].keep?"kept":js[i].why)))),
+      el("p",{style:"margin:8px 0 0;font:1rem var(--sans)",role:"status"},el("b",null,"Tokens passed on to Word2Vec: "),kept.length?kept.join(", "):"none"),
+      el("p",{class:"mini"},"Pieces containing digits, such as covid-19 or h1n1, are not purely alphabetic and are dropped by this rule, so check what a filter removes before training. Hyphenated words made only of letters are split into parts. This page applies the same rule as the lesson with spaCy's English stop-word list; the lesson's own tokenizer runs spaCy itself."));
+  }
+  ta.addEventListener("input",draw);draw();
+})();
+
+/* ---------- section 7: prep stepper ---------- */
+(function(){
+  const host=$("#prepLab");const b=labShell(host,"From download to token lists","Six preparation steps, with the numbers the lesson printed");
+  const steps=[
+    ["Download a limited preview","Only a byte range of the metadata file is requested, and at most 500 records are parsed. The server answered with HTTP status 206 (partial content) and 15,000,001 bytes. A guard raises an error if the server ever returns a full file over 50 MB.",[["500","records parsed"],["206","HTTP status"],["15,000,001","bytes received"]]],
+    ["Handle missing values","Rows missing a paper ID, title or abstract are dropped, text is stripped of surrounding whitespace, and rows that become empty strings are removed.",[["3 fields","paper_id, title, abstract must all be present"]]],
+    ["Deduplicate","Duplicates are removed using the CORD-19 identifier (cord_uid). Duplicate records can distort frequency statistics and make search results look repetitive. The lesson prints only the final count after steps 2 and 3 together.",[["500 → 478","rows after missing-value and duplicate removal"],["cord_uid","identifier column used"]]],
+    ["Check the language","If the snapshot contains language metadata, filter to English using that field. If not, add a language-identification step before training. Do not assume that every record is English. The lesson states this as a note; its code cells do not apply a filter.",[["English","needed for this English-language demonstration"]]],
+    ["Clean and tokenize","Abstracts are lowercased and tokenized with spaCy. Only alphabetic tokens longer than two characters that are not stop words are kept.",[["en_core_web_sm","tokenizer used in the lesson"]]],
+    ["Inspect lengths and vocabulary","A token_count column shows how long each cleaned abstract is, and empty token lists are counted before training.",[["0","empty tokenized abstracts"],["8,865","words in the trained model's vocabulary (Section 8)"]]]
+  ];
+  let cur=0;const tabs=el("div",{class:"ptabs",role:"tablist","aria-label":"Preparation steps"}),pane=el("div",{class:"ppane",role:"tabpanel"});
+  steps.forEach((s,i)=>tabs.append(el("button",{type:"button",role:"tab",id:"pt"+i,"aria-selected":i===0?"true":"false","aria-controls":"ppane",onclick:()=>{cur=i;draw()}},(i+1)+". "+s[0])));
+  pane.id="ppane";b.append(tabs,pane);
+  tabs.addEventListener("keydown",e=>{if(e.key==="ArrowRight"||e.key==="ArrowLeft"){cur=(cur+(e.key==="ArrowRight"?1:steps.length-1))%steps.length;draw();$("#pt"+cur).focus()}});
+  const tc=[["ug7v899j","Clinical features of culture-proven Mycoplasma…",128],["02tnwd4m","Nitric oxide: a pro-inflammatory mediator in l…",72],["ejv2xln0","Surfactant protein-D and pulmonary host defense",123],["2b73a28n","Role of endothelin-1 in lung disease",35],["9785vg6d","Gene expression in epithelial cells in respons…",72]];
+  function draw(){
+    $$("[role=tab]",tabs).forEach((t,i)=>{t.setAttribute("aria-selected",i===cur?"true":"false");t.tabIndex=i===cur?0:-1});
+    const s=steps[cur];
+    pane.replaceChildren(el("h3",null,s[0]),el("p",null,s[1]),el("div",{class:"kpi"},s[2].map(([n,l])=>el("div",null,el("b",null,n),el("small",null,l)))));
+    if(cur===5){
+      const mx=128;pane.append(el("h4",{style:"font:700 .95rem var(--sans);margin:16px 0 6px;color:var(--deep)"},"Token counts of the first five cleaned abstracts"),el("div",{class:"bars"},tc.map(r=>el("div",{class:"bar",style:"grid-template-columns:100px 1fr 54px"},el("span",{class:"t"},r[0]),el("div",{class:"tr",role:"img","aria-label":r[1]+": "+r[2]+" tokens"},el("i",{style:`width:${r[2]/mx*100}%`})),el("span",{class:"n"},r[2])))),el("p",{class:"mini"},"Titles are shortened as printed in the lesson output."));
+    }
+  }
+  draw();
+})();
+
+/* ---------- section 8: parameters ---------- */
+(function(){
+  const host=$("#paramLab");const b=labShell(host,"Key Word2Vec parameters","The settings used in the lesson");
+  const rows=[["vector_size","50","Number of dimensions in each learned word vector."],["window","3","Context radius."],["min_count","1","Discard tokens below this corpus frequency. At 1, nothing is discarded."],["sg","1","0 = CBOW, 1 = Skip-Gram."],["negative","5","Number of negative samples when negative sampling is used."],["epochs","80","Passes over the training corpus."],["workers, seed","1, 42","Also set in the lesson's code."]];
+  b.append(el("div",{class:"tw",style:"margin:0"},el("table",{class:"tbl"},el("thead",null,el("tr",null,["Parameter","Lesson value","Meaning"].map(h=>el("th",{scope:"col"},h)))),el("tbody",null,rows.map(r=>el("tr",null,el("th",{scope:"row"},el("code",null,r[0])),el("td",{class:"m"},r[1]),el("td",null,r[2])))))));
+  const note=el("p",{style:"margin:14px 0 0;font:1rem var(--sans)",role:"status"});
+  b.append(el("div",{class:"chips",style:"margin-top:14px"},el("span",{style:"font:600 .9rem var(--sans)"},"Try sg:"),seg([[0,"sg=0"],[1,"sg=1"]],1,k=>draw(k),"Architecture switch")),note);
+  function draw(k){note.innerHTML=k===1?"<b>sg=1 is Skip-Gram</b>, used in the lesson: each centre word predicts its nearby context words.":"<b>sg=0 is CBOW</b>: the surrounding context words predict the centre word."}
+  draw(1);
+})();
+
+/* ---------- section 8: neighbours ---------- */
+(function(){
+  const host=$("#nnLab");const b=labShell(host,"Words most similar to “infection”","As printed by the lesson (most_similar, top 5)");
+  const nn=[["antigenemia",0.6851402521133423],["superinfection",0.6535425782203674],["virus",0.651688277721405],["verified",0.6436761617660522],["inability",0.6352337002754211]];
+  b.append(el("div",{class:"bars"},nn.map(([w,v])=>el("div",{class:"bar"},el("span",{class:"t"},w),el("div",{class:"tr",role:"img","aria-label":w+": cosine similarity "+v.toFixed(3)},el("i",{style:`width:${v*100}%`})),el("span",{class:"n"},v.toFixed(3))))),
+    el("p",{class:"mini"},"Bars show cosine similarity on a 0 to 1 scale. Vocabulary size of the trained model: 8,865 words."),
+    el("div",{class:"call warn",style:"margin:14px 0 0"},el("strong",{class:"t"},"Expected interpretation"),el("p",null,"Similar-word results depend heavily on the small training corpus and can be unstable. Do not treat these as scientific findings. Some neighbours (virus, superinfection) look intuitive, while others (verified, inability) are less obvious, which fits that warning. With a larger CORD-19 corpus, the vocabulary and contextual evidence become richer.")));
+})();
+
+/* ---------- section 9: centroid lab ---------- */
+(function(){
+  const host=$("#ctrLab");const b=labShell(host,"Abstract centroid","Average the vectors of the words that are in the vocabulary");
+  const inp=el("input",{type:"text",id:"ctok",value:"virus viral study","aria-label":"Abstract tokens"});
+  const left=el("div"),right=el("div");
+  b.append(el("label",{class:"f",for:"ctok"},"Abstract tokens (separate with spaces)"),inp,
+    chipsRow([["virus viral study","virus viral study"],["heart cardiac","heart cardiac"],["virus heart","virus heart"],["With a word outside the vocabulary","heart cardiac banana"]],t=>{inp.value=t;draw()},"Examples"),
+    el("p",{class:"mini"},"Vocabulary: "+W.join(", ")+". Words outside it are skipped, which is why the formula divides by |T| and not by the number of tokens typed."),
+    el("div",{class:"split",style:"margin-top:12px"},left,right),
+    el("div",{style:"margin-top:12px"},el("button",{type:"button",class:"btn ghost",onclick:()=>{const t=inp.value.trim().split(/\s+/).filter(Boolean);for(let i=t.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[t[i],t[j]]=[t[j],t[i]]}inp.value=t.join(" ");draw()}},"Shuffle word order")));
+  function draw(){
+    const all=inp.value.toLowerCase().split(/\s+/).filter(Boolean),inV=all.filter(w=>w in VEC),skip=all.filter(w=>!(w in VEC));
+    const P=makePlot({w:440,h:320,xr:[0.9,1.7],yr:[-2,2],xt:[1,1.2,1.4,1.6],yt:[-2,-1,0,1,2],xl:"dim_1 (axis starts at 0.9)",yl:"dim_2",label:"Word vectors and their centroid in two dimensions"});
+    const c=inV.length?mean(inV.map(w=>VEC[w])):null;
+    [...new Set(inV)].forEach(w=>{const v=VEC[w],x=P.X(v[0]),y=P.Y(v[1]);P.svg.append(sv("circle",{cx:x,cy:y,r:6,fill:"#8A9099",stroke:"#1B1E23"}),sv("text",{x:x+(/^(viral|cardiac)$/.test(w)?-10:10),y:y+4,"text-anchor":/^(viral|cardiac)$/.test(w)?"end":"start",class:"lbl"},w))});
+    if(c){const x=P.X(c[0]),y=P.Y(c[1]);P.svg.append(sv("rect",{x:x-8,y:y-8,width:16,height:16,fill:"#A3161F",stroke:"#5C0E15","stroke-width":2,transform:`rotate(45 ${x} ${y})`}),sv("text",{x:x+14,y:y-10,class:"lbl",style:"fill:#5C0E15"},"centroid"))}
+    right.replaceChildren(P.svg,el("div",{class:"legend2"},el("span",null,"● grey circle: word vector"),el("span",null,"◆ red diamond: centroid")));
+    left.replaceChildren(
+      el("div",{class:"calc"},
+        el("div",null,el("span",null,"Tokens typed"),el("b",null,String(all.length))),
+        el("div",null,el("span",null,"|T| = tokens found in the vocabulary"),el("b",null,String(inV.length))),
+        el("div",null,el("span",null,"Skipped (not in vocabulary)"),el("b",null,skip.length?skip.join(", "):"none")),
+        c?el("div",{class:"res2"},el("span",null,"Centroid (dim_1, dim_2)"),el("b",null,"("+fmt(c[0],3)+", "+fmt(c[1],3)+")")):el("div",{class:"res2"},el("span",null,"Centroid"),el("b",null,"zero vector"))),
+      el("p",{class:"mini"},inV.length?"Each included token counts once per occurrence, so repeating a word pulls the centroid toward it. Shuffling the order does not move the centroid: order is ignored.":"With no known words the lesson's code returns a vector of zeros."));
+  }
+  inp.addEventListener("input",draw);draw();
+})();
+
+/* ---------- section 10: angle playground ---------- */
+(function(){
+  const host=$("#angLab");const b=labShell(host,"Cosine similarity is about direction","Change the angle and the lengths");
+  const st={a:30,lq:1.6,ld:1.2};
+  const svgHost=el("div"),calc=el("div",{class:"calc",role:"status"});
+  const s1=slider("an","Angle between q and d",0,180,1,st.a,v=>{st.a=v;draw()},v=>v+"°");
+  const s2=slider("lq","Length of q",.4,2,.05,st.lq,v=>{st.lq=v;draw()},v=>fmt(v,2));
+  const s3=slider("ld","Length of d",.4,2,.05,st.ld,v=>{st.ld=v;draw()},v=>fmt(v,2));
+  b.append(chipsRow([["Same direction",0],["Orthogonal",90],["Opposite",180]],v=>{st.a=v;s1.inp.value=v;s1.out.textContent=v+"°";draw()},"Angle presets"),s1.row,s2.row,s3.row,el("div",{class:"split",style:"margin-top:10px"},svgHost,calc));
+  function draw(){
+    const base=Math.PI/9,th=st.a*Math.PI/180,q=[st.lq*Math.cos(base),st.lq*Math.sin(base)],d=[st.ld*Math.cos(base+th),st.ld*Math.sin(base+th)];
+    const c=cosv(q,d);
+    const P=makePlot({w:380,h:300,l:30,r:20,t:12,b:30,xr:[-2.2,2.2],yr:[-2.2,2.2],xt:[-2,0,2],yt:[-2,0,2],xl:"",yl:"",label:`Two arrows from the origin with an angle of ${st.a} degrees between them.`});
+    const arrow=(v,col,name,dash)=>{const x=P.X(v[0]),y=P.Y(v[1]);P.svg.append(sv("line",{x1:P.X(0),y1:P.Y(0),x2:x,y2:y,stroke:col,"stroke-width":4,"stroke-linecap":"round","stroke-dasharray":dash||null}),sv("circle",{cx:x,cy:y,r:6,fill:col}),sv("text",{x:x+(v[0]<0?-10:10),y:y+(v[1]<0?16:-8),"text-anchor":v[0]<0?"end":"start",class:"lbl"},name))};
+    arrow(q,"#A3161F","q");arrow(d,"#2F343B","d","8 5");
+    svgHost.replaceChildren(P.svg);
+    const r=(a,c2,cls)=>el("div",{class:cls||""},el("span",null,a),el("b",null,c2));
+    calc.replaceChildren(r("q · d",fmt(dot(q,d),3)),r("‖q‖ × ‖d‖",fmt(norm(q)*norm(d),3)),r("Cosine similarity",fmt(c,3),"res2"),
+      el("div",null,el("span",{style:"grid-column:1/-1"},c>0.999?"The vectors point the same way. Changing either length does not change this score.":Math.abs(c)<0.005?"No directional similarity (the vectors are perpendicular).":c<-0.999?"The vectors point in opposite directions.":c>0?"Pointing in broadly similar directions.":"Pointing in broadly opposite directions.")));
+  }
+  draw();
+})();
+
+/* ---------- section 10: ranking lab on the toy papers ---------- */
+(function(){
+  const host=$("#rankLab");const b=labShell(host,"Rank four toy papers","Query vector, document centroids, cosine similarity, sort");
+  const docs=D.cols.map((c,j)=>{const toks=[];W.forEach((w,i)=>{for(let k=0;k<D.M[i][j];k++)toks.push(w)});return {id:c,toks}});
+  const inp=el("input",{type:"text",id:"rq",value:"cardiac","aria-label":"Query"});
+  const out=el("div");
+  b.append(el("label",{class:"f",for:"rq"},"Query (words from: "+W.join(", ")+")"),inp,
+    chipsRow([["cardiac","cardiac"],["viral","viral"],["heart study","heart study"],["virus heart","virus heart"],["banana","banana"]],t=>{inp.value=t;draw()},"Example queries"),out);
+  const docVec=toks=>{const r=toks.filter(w=>w in VEC).map(w=>VEC[w]);return r.length?mean(r):[0,0]};
+  function draw(){
+    const qt=inp.value.toLowerCase().split(/\s+/).filter(Boolean).filter(w=>w in VEC);
+    if(!qt.length){out.replaceChildren(el("p",{class:"call warn",style:"margin:14px 0 0"},"No query terms were found in the trained vocabulary. Try related terms from the corpus."));return}
+    const q=docVec(qt),ranked=docs.map(d=>({id:d.id,toks:d.toks,v:docVec(d.toks),s:cosv(q,docVec(d.toks))})).sort((a,b)=>b.s-a.s);
+    const P=makePlot({w:420,h:310,l:40,r:16,t:12,b:36,xr:[0,2],yr:[-2,2],xt:[0,0.5,1,1.5,2],yt:[-2,-1,0,1,2],xl:"dim_1",yl:"dim_2",label:"Query and document centroids drawn as arrows from the origin"});
+    const arrow=(v,col,name,dash,dy)=>{const x=P.X(v[0]),y=P.Y(v[1]);P.svg.append(sv("line",{x1:P.X(0),y1:P.Y(0),x2:x,y2:y,stroke:col,"stroke-width":dash?2.5:4,"stroke-dasharray":dash||null,"stroke-linecap":"round"}),sv("circle",{cx:x,cy:y,r:5,fill:col}),sv("text",{x:x+8,y:y+(dy||4),class:"lbl",style:col==="#A3161F"?"fill:#5C0E15":""},name))};
+    ranked.forEach((r,i)=>arrow(r.v,"#2F343B",r.id.replace("_"," "),"6 4",[-6,6,-6,6][i%4]));arrow(q,"#A3161F","query");
+    out.replaceChildren(el("div",{class:"split",style:"margin-top:14px"},
+      el("div",null,el("h4",{style:"font:700 1rem var(--sans);margin-bottom:4px;color:var(--deep)"},"Ranking"),el("div",{class:"rk",role:"list"},ranked.map((r,i)=>el("div",{class:"r"+(r.s<0?" neg":""),role:"listitem"},el("span",{class:"nm"},(i+1)+". "+r.id.replace("_"," "),el("small",null,r.toks.join(" "))),el("div",{class:"tr",role:"img","aria-label":r.id+" similarity "+fmt(r.s,3)},el("i",{style:`width:${Math.max(0,r.s)*100}%`})),el("b",null,fmt(r.s,3))))),
+        el("p",{class:"mini"},"Query tokens used: "+qt.join(", ")+". Each paper's words repeat according to its counts in the Section 3 matrix. These are toy vectors, so the point is the mechanics, not the retrieval quality.")),
+      el("div",null,P.svg,el("div",{class:"legend2"},el("span",null,"Solid red arrow: query centroid"),el("span",null,"Dashed graphite arrows: paper centroids")))));
+  }
+  inp.addEventListener("input",draw);draw();
+})();
+
+/* ---------- section 10: printed CORD-19 results ---------- */
+(function(){
+  const host=$("#resLab");const b=labShell(host,"Query: “heart inflammation after infection”","Top 5 results as printed by the lesson");
+  const rows=[["lntn11a9","The immunoregulatory and allergy-associated cy…",0.814],["cc5thj1g","No Longer an Innocent Bystander: Epithelial To…",0.756],["02tnwd4m","Nitric oxide: a pro-inflammatory mediator in l…",0.743],["2b73a28n","Role of endothelin-1 in lung disease",0.714],["kxtdv6q9","Primary biliary cirrhosis",0.703]];
+  b.append(el("div",{class:"tw",style:"margin:0"},el("table",{class:"tbl pt5"},el("thead",null,el("tr",null,["Rank","paper_id","title","similarity"].map(h=>el("th",{scope:"col"},h)))),el("tbody",null,rows.map((r,i)=>el("tr",null,el("td",null,String(i+1)),el("td",{class:"m"},r[0]),el("td",null,r[1]),el("td",{class:"sim"},r[2].toFixed(3),el("span",{class:"sb",style:`width:${r[2]*100}%`}))))))),
+    el("p",{class:"mini"},"Titles are shortened as printed. Scores come from a 478-paper sample, so the engine can only retrieve what the sample contains. In the visible title text, inflammation, lung and liver subjects appear, and none of the visible text mentions the heart. A score of 0.814 is a direction match, not a probability that the paper answers the query."));
+})();
+
+/* ---------- quizzes ---------- */
+(function(){
+  const Q={
+    q1:{q:"In <code>X = UΣV<sup>T</sup></code>, which factor provides the word-side latent directions when rows of X are words?",o:["The U factor.","The V factor only.","The diagonal of X.","The original document IDs."],c:0,e:"With words represented by rows, the left singular vectors in U describe directions associated with the row/word space. Retaining the leading components gives reduced word representations."},
+    q2:{q:"Which statement correctly describes Skip-Gram?",o:["It predicts a category from the input text.","It predicts the centre word from nearby words.","It predicts nearby words from a centre word.","It extracts word features using matrix decomposition."],c:2,e:"Skip-Gram takes a centre (target) word as input and learns to predict the surrounding context words. CBOW works in the opposite direction: it uses surrounding context words to predict the centre word."},
+    q3:{q:"Why is negative sampling used in Word2Vec?",o:["To remove unrelated words from the corpus.","To reduce the number of training tokens.","To assign each word a unique binary label.","To avoid computing Softmax across the vocabulary."],c:3,e:"Negative sampling trains Word2Vec using a small set of positive and sampled negative word pairs instead of calculating a full-vocabulary Softmax for every training example. This makes training computationally more efficient."},
+    q4:{q:"Why are abstracts cleaned and tokenized before training Word2Vec?",o:["To convert abstracts into individual category labels.","To prepare word sequences for learning contextual relationships.","To remove words that appear across multiple research papers.","To convert paper IDs into numerical word embeddings."],c:1,e:"Tokenization converts abstracts into word sequences, allowing Word2Vec to learn relationships between words appearing in similar contexts. Tokenization is not about removing frequent words (that is stop-word removal or other preprocessing), words that appear across many papers give useful contextual information, and paper IDs are kept for identification, not turned into embeddings."},
+    q5:{q:"Why can semantic search retrieve papers that keyword search might miss?",o:["It matches documents using exact keyword overlap.","It compares vector representations to identify similar meanings.","It removes uncommon words before searching.","It ranks documents based only on their publication dates."],c:1,e:"Semantic search compares vector representations to identify documents with similar meanings, even when they use different words. Keyword search relies on matching exact words or phrases. Removing uncommon words is only preprocessing, and publication dates may be used for filtering or sorting but do not determine semantic similarity."}
+  };
+  $$(".quiz[data-quiz]").forEach(host=>{
+    const d=Q[host.dataset.quiz],letters="ABCD";const fb=el("div",{class:"fb",role:"status"});const opts=[];
+    const body=el("div",{class:"qb"},el("p",{class:"q",html:d.q}));
+    d.o.forEach((t,i)=>{
+      const b=el("button",{type:"button",class:"opt"},el("span",{class:"mk","aria-hidden":"true"},letters[i]),el("span",{html:t}));
+      b.addEventListener("click",()=>{
+        opts.forEach((x,k)=>{x.disabled=true;if(k===d.c){x.classList.add("right");x.firstChild.textContent="✓"}});
+        if(i!==d.c){b.classList.add("wrong");b.firstChild.textContent="✕"}
+        const ok=i===d.c;
+        fb.replaceChildren(el("p",null,el("b",null,ok?"Correct. ":"Not quite. "),el("span",{html:(ok?"":"The answer is “"+d.o[d.c].replace(/<[^>]+>/g,"").replace(/[.]$/,"")+"”. ")+d.e})),
+          el("button",{class:"btn ghost",type:"button",onclick:()=>{opts.forEach((x,k)=>{x.disabled=false;x.classList.remove("right","wrong");x.firstChild.textContent=letters[k]});fb.classList.remove("show");fb.replaceChildren()}},"Try again"));
+        fb.classList.add("show");
+      });
+      opts.push(b);body.append(b);
+    });
+    body.append(fb);host.append(el("div",{class:"qh"},"Check your understanding"),body);
+  });
+})();
+
+/* ---------- copy buttons ---------- */
+$$("[data-copy]").forEach(b=>b.addEventListener("click",async()=>{
+  const t=$("#"+b.dataset.copy).textContent;
+  try{await navigator.clipboard.writeText(t);b.textContent="Copied"}catch(e){const r=document.createRange();r.selectNodeContents($("#"+b.dataset.copy));const s=getSelection();s.removeAllRanges();s.addRange(r);b.textContent="Selected, press copy"}
+  setTimeout(()=>b.textContent="Copy prompt",1800);
+}));
+})();
+
+</script>
+</body>
+</html>
